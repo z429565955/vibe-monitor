@@ -1,20 +1,22 @@
-# Vibe Monitor 0.35.1
+# Vibe Monitor 0.35.2
 
 Ubuntu 顶栏的 AI 编程状态、通知和账户额度监控。
 
 AI coding-agent status, notifications, and account quotas in the Ubuntu top bar.
 
-[中文使用说明](https://github.com/z429565955/vibe-monitor/blob/main/README.md) · [English guide](https://github.com/z429565955/vibe-monitor/blob/main/README.en.md) · [This release](https://github.com/z429565955/vibe-monitor/releases/tag/v0.35.1) · [Changelog](CHANGELOG.md)
+[中文使用说明](https://github.com/z429565955/vibe-monitor/blob/main/README.md) · [English guide](https://github.com/z429565955/vibe-monitor/blob/main/README.en.md) · [This release](https://github.com/z429565955/vibe-monitor/releases/tag/v0.35.2) · [Changelog](CHANGELOG.md)
 
-## 0.35.1 — 2026-12-01
+## 0.35.2 — 2026-12-01
 
-### 中文：Antigravity 本轮结束识别
+### 中文：Antigravity 完成正文与图标
 
-- 识别官方 Stop 原因，正确处理本轮结束和失败。
+- 完成通知使用当前 Antigravity 回合的最终回复。
+- 飞书卡片显示 Antigravity 图标。
 
-### English: Recognize Antigravity turn completion
+### English: Antigravity completion text and icon
 
-- Recognize native Stop reasons for turn completion and failure.
+- Use the current Antigravity turn’s final answer in completion notifications.
+- Show the Antigravity logo on Feishu cards.
 
 
 ## Source provenance / 源码来源

@@ -75,9 +75,7 @@ vibe-monitor hook antigravity --event Stop
 Missing or invalid `fullyIdle` cannot produce a successful completion.
 Tool permission prompts that are not represented by `ask_permission` have no
 separate documented permission-wait hook, so they cannot reliably turn the lamp yellow.
-Only the conversation ID and first absolute workspace path are retained.
-Prompts, tool arguments, raw errors and transcript contents are not collected;
-completion notifications carry a status message rather than the assistant's answer.
+On successful completion, the hook reads the final record of the current conversation’s local transcript. A completed model reply supplies the summary to channels with summaries enabled. If the compact transcript marks the text as truncated, the same step in the full transcript supplies the answer. A missing or ambiguous reply leaves the summary empty. The adapter omits prompts, reasoning, tool arguments and raw errors.
 Hooks leave stdout empty, use the existing 0.75-second local IPC timeout and never
 return an approval, inject a prompt, resume a session or handle Feishu text replies.
 

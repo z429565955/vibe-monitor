@@ -4,6 +4,18 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.35.2 — 2026-12-01
+
+### 中文：Antigravity 完成正文与图标
+
+- 完成通知使用当前 Antigravity 回合的最终回复。
+- 飞书卡片显示 Antigravity 图标。
+
+### English: Antigravity completion text and icon
+
+- Use the current Antigravity turn’s final answer in completion notifications.
+- Show the Antigravity logo on Feishu cards.
+
 ## 0.35.1 — 2026-12-01
 
 ### 中文：Antigravity 本轮结束识别

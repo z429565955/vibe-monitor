@@ -1,3 +1,10 @@
+vibe-monitor (0.35.2) UNRELEASED; urgency=medium
+
+  * Deliver the current Antigravity turn's final answer in completion notifications.
+  * Show the Antigravity logo on Feishu cards.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 01 Dec 2026 20:40:00 +0800
+
 vibe-monitor (0.35.1) UNRELEASED; urgency=medium
 
   * Recognize native Antigravity Stop reasons for turn completion and failure.

@@ -5,6 +5,7 @@ import asyncio
 import logging
 import re
 import threading
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import datetime
@@ -96,6 +97,9 @@ class FeishuNotifier(BaseNotifier):
             )
         )
         self._channel: Any | None = None
+        self._antigravity_icon_key: str | None = None
+        self._next_icon_attempt = 0.0
+        self._icon_lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
         self._routing_lock = threading.Lock()
@@ -280,6 +284,7 @@ class FeishuNotifier(BaseNotifier):
                 notifier._channel.update_policy(group_policy="allowlist", group_allowlist=list(dict.fromkeys(chat_ids)))
 
     def _send_notification(self, event: AgentEvent, *, chat_id: str | None = None) -> None:
+        icon_key = self._antigravity_icon() if event.provider.lower() == "antigravity" else None
         message = format_event(
             event,
             include_summary=self._config.include_summary,
@@ -313,6 +318,7 @@ class FeishuNotifier(BaseNotifier):
                         event,
                         summary=_attachment_summary_preview(event),
                         notice="HTML 附件未能送达，以下为摘要预览。",
+                        icon_key=icon_key,
                     ),
                 }, chat_id=chat_id, event=event)
                 return
@@ -323,7 +329,7 @@ class FeishuNotifier(BaseNotifier):
             try:
                 self._send_payload({
                     "card": _notification_card(
-                        event, summary=None, notice="完整任务摘要已作为 HTML 附件发送。",
+                        event, summary=None, notice="完整任务摘要已作为 HTML 附件发送。", icon_key=icon_key,
                     ),
                 }, chat_id=chat_id, event=event)
             except NotificationError as error:
@@ -334,9 +340,40 @@ class FeishuNotifier(BaseNotifier):
             return
         self._send_payload({
             "card": _notification_card(
-                event, summary=event.summary if self._config.include_summary else None,
+                event, summary=event.summary if self._config.include_summary else None, icon_key=icon_key,
             ),
         }, chat_id=chat_id, event=event)
+
+    def _antigravity_icon(self) -> str | None:
+        from lark_channel.channel.types import MediaSource
+
+        # Feishu media keys belong to the sending app. Each routed notifier
+        # therefore keeps its own key, including the default bot.
+        with self._icon_lock:
+            if self._antigravity_icon_key or time.monotonic() < self._next_icon_attempt:
+                return self._antigravity_icon_key
+            if not self._channel_ready():
+                return None
+            self._next_icon_attempt = time.monotonic() + 60
+            path = Path(__file__).resolve().parents[1] / "assets" / "antigravity.png"
+            async def upload() -> str:
+                return await self._channel.upload_media(
+                    MediaSource(kind="buffer", buffer=path.read_bytes()), kind="image",
+                    file_name="antigravity.png",
+                )
+
+            task = upload()
+            try:
+                future = self._channel.schedule(task)
+            except Exception:
+                task.close()
+                return None
+            try:
+                self._antigravity_icon_key = future.result(timeout=min(3, self._config.timeout_seconds))
+            except Exception as error:
+                future.cancel()
+                LOGGER.warning("Antigravity card icon unavailable: %s", self._redact(error))
+            return self._antigravity_icon_key
 
 
     def _run_channel(self) -> None:
@@ -538,18 +575,21 @@ def _create_channel(
     )
 
 
-def _provider_header(provider: str, status: str) -> dict[str, Any]:
+def _provider_header(provider: str, status: str, icon_key: str | None = None) -> dict[str, Any]:
     icon, name, template = _PROVIDER_STYLES.get(
         provider.strip().lower(), ("⬜", provider.strip().upper(), "grey"),
     )
-    return {
-        "title": {"tag": "plain_text", "content": f"{icon} {name} · {status}"},
+    header = {
+        "title": {"tag": "plain_text", "content": f"{name} · {status}" if icon_key else f"{icon} {name} · {status}"},
         "template": template,
     }
+    if icon_key:
+        header["icon"] = {"tag": "custom_icon", "img_key": icon_key}
+    return header
 
 
 def _notification_card(
-    event: AgentEvent, *, summary: str | None, notice: str | None = None,
+    event: AgentEvent, *, summary: str | None, notice: str | None = None, icon_key: str | None = None,
 ) -> dict[str, Any]:
     status, time_label = _EVENT_LABELS[event.event_type]
     if (
@@ -588,7 +628,7 @@ def _notification_card(
     return {
         "schema": "2.0",
         "config": {},
-        "header": _provider_header(event.provider, status),
+        "header": _provider_header(event.provider, status, icon_key),
         "body": {"elements": elements},
     }
 
