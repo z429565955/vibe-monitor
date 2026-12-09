@@ -250,4 +250,3 @@ systemctl --user restart vibe-monitor-daemon.service
 Claude Code 和 Codex 使用自动安装的状态 Hook。选择题、权限请求、计划确认和 MCP 输入只触发待处理提醒；Hook 标准输出始终为空，不输出答案或许可。原客户端决定何时继续，Vibe Monitor 不会替用户选择，也不会附加 600 秒手机等待。
 
 旧配置中的 `remote_approval_enabled`、`remote_claude_questions_enabled`、`codex_question_project` 和 `approval_timeout_seconds` 不再生效，保存设置时不再写入。历史卡片没有可回传的待办；点击后只显示停用提示。自动接入会将本工具原先的 Claude 620 秒交互 Hook 改为 5 秒上报时限，保留其他 Hook 与用户设置。现有 Codex Hook 定义保持不变，避免使原生信任失效；即使配置仍保留旧的超时上限，新程序也只上报状态后立即退出。这些时限均不限制用户在原客户端答题的时间。
-
