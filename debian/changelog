@@ -1,0 +1,462 @@
+vibe-monitor (0.34.4) UNRELEASED; urgency=medium
+
+  * Left-align Antigravity five-hour quota rows with the other menu labels.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 25 Nov 2026 17:18:23 +0800
+
+vibe-monitor (0.34.3) UNRELEASED; urgency=medium
+
+  * Move the Antigravity account email from its top-level title into details.
+  * Keep provider, plan and five-hour quotas visible in the main menu.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 25 Nov 2026 17:14:34 +0800
+
+vibe-monitor (0.34.2) UNRELEASED; urgency=medium
+
+  * Limit top-bar quota summaries to five-hour windows for both providers.
+  * Keep weekly quotas and reset/update times in account details and cards.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 25 Nov 2026 16:58:43 +0800
+
+vibe-monitor (0.34.1) UNRELEASED; urgency=medium
+
+  * Split Antigravity top-bar account and quota windows into separate rows.
+  * Preserve readable contrast, account details, visibility and stale warnings.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 25 Nov 2026 16:54:27 +0800
+
+vibe-monitor (0.34.0) UNRELEASED; urgency=medium
+
+  * Show official Antigravity CLI quotas in the unified quota management page.
+  * Add persistent per-account top-bar hiding and restore controls.
+  * Keep stale, unknown and disabled quotas distinct from available balances.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 25 Nov 2026 18:00:00 +0800
+
+vibe-monitor (0.33.0) UNRELEASED; urgency=medium
+
+  * Observe Antigravity lifecycle hooks with incremental named-group setup.
+  * Preserve native decisions and private content; document official quota export.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 25 Nov 2026 16:00:00 +0800
+
+vibe-monitor (0.32.0) UNRELEASED; urgency=medium
+
+  * Add a Feishu completion push default and per-project/worktree overrides.
+  * Keep pending-action and failure alerts, native status and other channels.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 24 Nov 2026 12:00:00 +0800
+
+vibe-monitor (0.31.2) UNRELEASED; urgency=medium
+
+  * Move integration diagnostics into General settings and fold the icon demo
+    into a compact troubleshooting section instead of a separate page.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Sun, 01 Nov 2026 13:00:00 +0800
+
+vibe-monitor (0.31.1) UNRELEASED; urgency=medium
+
+  * Display Devin Local in the AI integration menu, using its existing hook status.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Sun, 01 Nov 2026 12:10:00 +0800
+
+vibe-monitor (0.31.0) UNRELEASED; urgency=medium
+
+  * Retire phone takeover, remote approvals and the Codex question launcher.
+  * Keep native-client pending-action notices and ordinary Feishu replies.
+  * Shorten former mobile hooks and preserve project/worktree notification routing.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Sun, 01 Nov 2026 12:00:00 +0800
+
+vibe-monitor (0.30.0) UNRELEASED; urgency=medium
+
+  * Add native collapsible full text to long Codex pilot question cards.
+  * Keep complete option labels visible and exact answer routing unchanged.
+  * Preserve short cards, Claude question layouts and existing length limits.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Sat, 31 Oct 2026 23:30:00 +0800
+
+vibe-monitor (0.29.0) UNRELEASED; urgency=medium
+
+  * Add an opt-in Codex desktop launcher for native blocking question answers.
+  * Relay exact Feishu selections on the original connection, keeping local UI.
+  * Bind cards to the pilot project, native request and authorized operator.
+  * Retire questions on local answers or cancellation; never guess on timeout.
+  * Preserve CLI/Orca startup, execution approvals and Claude phone takeover.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Sat, 31 Oct 2026 23:00:00 +0800
+
+vibe-monitor (0.28.2) UNRELEASED; urgency=medium
+
+  * Retain Hermes final assistant text for opt-in summaries and HTML attachments.
+  * Observe Codex native questions and async question acknowledgements.
+  * Clear cancelled Codex attention on Interrupt and SessionEnd.
+  * Preserve native approvals and never treat a timeout as permission.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Sat, 31 Oct 2026 22:00:00 +0800
+
+vibe-monitor (0.28.1) UNRELEASED; urgency=medium
+
+  * Limit Devin integration to native status, completion and summary notifications.
+  * Remove the Devin reply transport, startup entry and reply settings.
+  * Preserve Codex/Claude replies and automatic Orca worktree group names.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Sat, 31 Oct 2026 17:15:00 +0800
+
+vibe-monitor (0.28.0) UNRELEASED; urgency=medium
+
+  * Sync automatic worktree group names with local Orca display names.
+  * Preserve group IDs, existing histories and exact Codex/Claude reply bindings.
+  * Restore current Devin Local observer hooks with exact-session reply summaries.
+  * Add an opt-in Devin Local ACP entry for exact idle-session Feishu replies.
+  * Preserve other hooks and leave Devin permission decisions on the computer.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Sat, 31 Oct 2026 18:00:00 +0800
+
+vibe-monitor (0.27.0) UNRELEASED; urgency=medium
+
+  * Create an independent private Feishu group for each active Git worktree.
+  * Reuse existing provider bots and admit new groups to exact reply routes.
+  * Persist group mappings, serialize concurrent creation and reject stale saves.
+  * Route first approvals to the worktree group with a sufficient IPC deadline.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Sat, 31 Oct 2026 15:00:00 +0800
+
+vibe-monitor (0.26.0) UNRELEASED; urgency=medium
+
+  * Inherit configured main-project groups for linked Git worktrees.
+  * Prefer explicit directory routes for notifications and approval cards.
+  * Keep actual-directory reply validation and existing quote bindings.
+  * Resolve new and moved worktrees without modifying Git or saved routes.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Sat, 31 Oct 2026 14:30:00 +0800
+
+vibe-monitor (0.25.0) UNRELEASED; urgency=medium
+
+  * Add opt-in Claude replies through the default notification recipient.
+  * Route each quoted message to its exact provider without extra connections.
+  * Preserve Codex bindings, silent success and Claude pending-first behavior.
+  * Keep old default quotes usable after configuring a new project group.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Sat, 31 Oct 2026 14:00:00 +0800
+
+vibe-monitor (0.24.0) UNRELEASED; urgency=medium
+
+  * Enable Claude replies across configured project groups with existing bindings.
+  * Reject new text while the exact session has pending user actions.
+  * Check native waiting state and correlate attention before mobile offers.
+  * Preserve approval controls and require explicit resend after resolution.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 27 Oct 2026 12:30:00 +0800
+
+vibe-monitor (0.23.0) UNRELEASED; urgency=medium
+
+  * Add opt-in single-project Claude replies using native MCP Channels.
+  * Verify exact live session ownership and close routes on SessionEnd.
+  * Share persistent quote checks while preserving all Codex reply behavior.
+  * Provide an interactive launcher without changing tool permission policy.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 27 Oct 2026 12:00:00 +0800
+
+vibe-monitor (0.22.0) UNRELEASED; urgency=medium
+
+  * Add opt-in Codex replies across project groups and the default recipient.
+  * Bind each notification to its exact bot, chat, thread and project hash.
+  * Preserve legacy quote bindings and silent non-expiring reply behavior.
+  * Keep separate operator allowlists and original Codex queue ownership.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 27 Oct 2026 11:00:53 +0800
+
+vibe-monitor (0.21.0) UNRELEASED; urgency=medium
+
+  * Retain Codex quote bindings and submission deduplication without expiry.
+  * Keep old replies usable beyond the former time, count and file limits.
+  * Reuse existing private records and preserve project/operator checks.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 27 Oct 2026 10:41:42 +0800
+
+vibe-monitor (0.20.3) UNRELEASED; urgency=medium
+
+  * Remove repetitive reply instructions from Codex notification cards.
+  * Preserve quote bindings, silent queueing and existing retention rules.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 27 Oct 2026 10:38:08 +0800
+
+vibe-monitor (0.20.2) UNRELEASED; urgency=medium
+
+  * Silence successful Codex queue acknowledgements while keeping error feedback.
+  * Clarify that users can keep the automatic mention when replying in Feishu.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 27 Oct 2026 10:20:10 +0800
+
+vibe-monitor (0.20.1) UNRELEASED; urgency=medium
+
+  * Isolate the vendored Feishu WebSocket event loop for each bot.
+  * Keep Codex replies and QuantServer approvals connected concurrently.
+  * Drain each connection and fragment-expiry task independently on shutdown.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 27 Oct 2026 10:07:16 +0800
+
+vibe-monitor (0.20.0) UNRELEASED; urgency=medium
+
+  * Add opt-in Feishu text replies for one Codex project and operator whitelist.
+  * Bind quoted notifications to exact conversations and use the official queue.
+  * Keep desktop execution ownership and all existing approval boundaries.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 27 Oct 2026 09:54:42 +0800
+
+vibe-monitor (0.19.0) UNRELEASED; urgency=medium
+
+  * Route project notifications to separate Feishu groups with a bot per AI.
+  * Add private bot credentials and project group settings to the existing UI.
+  * Keep mobile approvals on the original bot and whitelist in project groups.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 27 Oct 2026 09:20:00 +0800
+
+vibe-monitor (0.18.0) UNRELEASED; urgency=medium
+
+  * Add move-up/down controls to Codex account cards and persist display order.
+  * Keep the top-bar menu and cards in the same order across quota refreshes
+    and restarts without moving login stores or changing account identities.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Thu, 22 Oct 2026 12:00:00 +0800
+
+vibe-monitor (0.17.0) UNRELEASED; urgency=medium
+
+  * Add confirmed local account removal to quota cards and account submenus.
+  * Remove the selected monitor login, name and cache; block deletion while
+    its request is active and refresh the menu/cards immediately.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 14 Oct 2026 11:36:59 +0800
+
+vibe-monitor (0.16.1) UNRELEASED; urgency=medium
+
+  * Display the official prolite plan as Pro Lite.
+  * Show quota update, last-success and reset times consistently in UTC+8.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 14 Oct 2026 11:26:38 +0800
+
+vibe-monitor (0.16.0) UNRELEASED; urgency=medium
+
+  * Show official account plans in top-bar quota rows and restore normal
+    contrast to account details.
+  * Add live account quota cards with remaining bars and reset times to the
+    dedicated Codex settings tab, sharing hourly and manual refresh.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 14 Oct 2026 11:15:34 +0800
+
+vibe-monitor (0.15.4) UNRELEASED; urgency=medium
+
+  * Move Codex quota management to its own settings tab beside General,
+    reusing the existing account and refresh controls.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Mon, 12 Oct 2026 15:09:00 +0800
+
+vibe-monitor (0.15.3) UNRELEASED; urgency=medium
+
+  * Move Codex quota management into General settings while keeping account
+    quota rows directly in the top-bar menu.
+  * Make the top-bar refresh action update all saved account quotas as well
+    as monitor state; share the existing quota controller with settings.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Mon, 12 Oct 2026 14:53:14 +0800
+
+vibe-monitor (0.15.2) UNRELEASED; urgency=medium
+
+  * Show each Codex account's name and remaining quotas in the main top-bar menu.
+  * Move reset times, rename, and login to account submenus; keep hourly and
+    manual refresh and dynamic account discovery without a separate window.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Mon, 12 Oct 2026 19:45:00 +0800
+
+vibe-monitor (0.15.1) UNRELEASED; urgency=medium
+
+  * Replace the verbose quota submenu with one direct account-panel action.
+  * Refresh quotas hourly after the initial startup read; keep manual refresh
+    and all account management actions in the existing panel.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Mon, 12 Oct 2026 19:30:00 +0800
+
+vibe-monitor (0.15.0) UNRELEASED; urgency=medium
+
+  * Discover saved Codex logins instead of displaying three fixed placeholders.
+  * Add accounts on demand without a three-account cap, preserve existing names
+    and credentials, and remove pending cards when new login is cancelled.
+  * Adapt the quota window to the account count and scroll larger account lists.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Mon, 12 Oct 2026 19:00:00 +0800
+
+vibe-monitor (0.14.0) UNRELEASED; urgency=medium
+
+  * Make quota menu rows readable and clickable, opening a native account-card
+    panel with clear quota, reset, connection and update information.
+  * Add persistent, private names for all three monitor slots without changing
+    their official login credentials; blank names restore the defaults.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Mon, 12 Oct 2026 18:30:00 +0800
+
+vibe-monitor (0.13.0) UNRELEASED; urgency=medium
+
+  * Add a Codex usage submenu for three independently authorized accounts,
+    using official app-server account reads and browser login.
+  * Display quota windows, remaining percentages, reset and update times;
+    keep failed or missing data visibly unknown and flag duplicate accounts.
+  * Keep account credentials in private, separate official Codex stores;
+    never start agent turns, switch active accounts, or consume resets.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Mon, 12 Oct 2026 18:00:00 +0800
+
+vibe-monitor (0.12.0) UNRELEASED; urgency=medium
+
+  * Render long Feishu replies as standalone HTML attachments with styled
+    tables, mobile overflow scrolling, and readable code blocks.
+  * Preserve malformed tables without silently discarding extra cells;
+    keep assistant HTML literal and prevent automatic resource loading.
+  * Declare the Markdown renderer dependency for Python and Debian installs.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Thu, 08 Oct 2026 18:00:00 +0800
+
+vibe-monitor (0.11.2) UNRELEASED; urgency=medium
+
+  * Classify Claude Stop replies using background tasks and scheduled wakeups;
+    preserve progress notifications and keep active background work green.
+  * Label Claude and Codex completed turns as "Turn ended", including Feishu
+    cards and Markdown attachments; use neutral replies for unknown Claude state.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Fri, 02 Oct 2026 18:00:00 +0800
+
+vibe-monitor (0.11.1) UNRELEASED; urgency=medium
+
+  * Remove Vibe Monitor branding from Feishu card subtitles and approval
+    result text; keep the provider name, status, and dedicated color.
+  * Package the accepted version for Ubuntu, restore executable packaging
+    scripts, and declare the dependencies used by build-time tests.
+  * Use license metadata supported by Ubuntu 24.04's setuptools.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Thu, 10 Sep 2026 12:00:00 +0800
+
+vibe-monitor (0.11.0) UNRELEASED; urgency=medium
+
+  * Remove the application prefix from Markdown attachment filenames.
+  * Use Codex, Claude, Cursor, and Hermes capitalization in Markdown headings
+    and Feishu card headers.
+  * Remove ACP integration, proxy commands, and examples; retain mobile
+    permissions only for direct Codex and Claude Code hooks.
+  * Display Codex without the CLI suffix in the integration menu.
+  * Deploy for the current user; Debian packaging remains deferred.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Thu, 10 Sep 2026 12:00:00 +0800
+
+vibe-monitor (0.10.0) UNRELEASED; urgency=medium
+
+  * Use provider-colored Feishu notification, attachment, and approval cards.
+  * Retire Devin, Devin Local, and Cascade adapters and automatic integration
+    settings while preserving unrelated user hooks.
+  * Continue user-level deployment; Debian packaging remains deferred.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Thu, 10 Sep 2026 12:00:00 +0800
+
+vibe-monitor (0.9.1) UNRELEASED; urgency=medium
+
+  * Ignore transcript-free Codex app-server hook lifecycles so desktop
+    background checks do not appear as user-task notifications.
+  * Allow 30 seconds by default for Feishu upload and message delivery,
+    while preserving explicit timeout settings.
+  * Deploy the Python package for the current user; Debian build and
+    installation remain deferred by request.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Thu, 10 Sep 2026 11:00:00 +0800
+
+vibe-monitor (0.9.0) UNRELEASED; urgency=medium
+
+  * Add native Cursor Agent lifecycle monitoring and incremental user Hook
+    installation while preserving existing Cursor configuration.
+  * Deliver Feishu Markdown files before announcing them, and use one bounded
+    preview instead of unbounded text chunks when attachment delivery fails.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Fri, 21 Aug 2026 16:00:00 +0800
+
+vibe-monitor (0.8.0) UNRELEASED; urgency=medium
+
+  * Add a transient Claude phone-takeover mode: the computer remains primary
+    after every daemon start, while the Ubuntu top bar can explicitly enable
+    Feishu answers and disabling takeover releases pending questions locally.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Fri, 24 Jul 2026 08:42:09 +0800
+
+vibe-monitor (0.7.1) UNRELEASED; urgency=medium
+
+  * Show long Claude choices and descriptions as complete wrapped text with
+    short numbered Feishu buttons, while retaining compact short choices.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Thu, 23 Jul 2026 10:27:41 +0800
+
+vibe-monitor (0.7.0) UNRELEASED; urgency=medium
+
+  * Let allowlisted Feishu users answer explicitly enabled Claude Code
+    AskUserQuestion single-choice and multi-select prompts through structured
+    PreToolUse updatedInput, with local fallback for free text and plans.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Thu, 23 Jul 2026 09:58:13 +0800
+
+vibe-monitor (0.6.3) UNRELEASED; urgency=medium
+
+  * Stack Feishu approval buttons vertically at full card width so one-time
+    decisions remain readable on mobile devices.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Thu, 23 Jul 2026 09:31:13 +0800
+
+vibe-monitor (0.6.2) UNRELEASED; urgency=medium
+
+  * Detect Claude Code AskUserQuestion and ExitPlanMode interactions as
+    user-action-required without retaining question or plan contents.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Thu, 23 Jul 2026 09:20:08 +0800
+
+vibe-monitor (0.6.1) UNRELEASED; urgency=medium
+
+  * Deliver long AI completion summaries as Markdown attachments in WeCom
+    and Feishu, with lossless text fallback when file delivery fails.
+  * Load panel status SVGs by absolute path so Ubuntu 24.04 does not retain
+    the blue idle icon while an AI is working.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 22 Jul 2026 16:00:00 +0800
+
+vibe-monitor (0.5.0) UNRELEASED; urgency=medium
+
+  * Show the application version in the graphical settings window.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 21 Jul 2026 14:48:46 +0800
+
+vibe-monitor (0.4.2) UNRELEASED; urgency=medium
+
+  * Install all four status icons into the system icon theme.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 21 Jul 2026 12:15:00 +0800
+
+vibe-monitor (0.4.1) UNRELEASED; urgency=medium
+
+  * Keep status demonstrations in Settings and remove the duplicate tray menu.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 21 Jul 2026 11:55:00 +0800
+
+vibe-monitor (0.4.0) UNRELEASED; urgency=medium
+
+  * Mark Feishu ready immediately after the initial WebSocket handshake.
+  * Add cross-process top-bar status demonstrations to graphical settings.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 21 Jul 2026 11:40:00 +0800
+
+vibe-monitor (0.3.0) UNRELEASED; urgency=medium
+
+  * Suppress duplicate Claude hooks from child processes managed by Hermes.
+  * Keep Hermes observer events authoritative for nested Claude tasks.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 21 Jul 2026 09:43:57 +0800
+
+vibe-monitor (0.2.0) UNRELEASED; urgency=medium
+
+  * Add native graphical settings for desktop, WeCom, and Feishu notifications.
+  * Save validated notification credentials atomically with private permissions.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Sat, 18 Jul 2026 14:30:00 +0800

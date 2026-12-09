@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "vibe-monitor hook cursor",
+        "timeout": 5
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "vibe-monitor hook cursor",
+        "timeout": 5
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "vibe-monitor hook cursor",
+        "timeout": 5
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "vibe-monitor hook cursor",
+        "timeout": 5
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "command": "vibe-monitor hook cursor",
+        "timeout": 5
+      }
+    ],
+    "afterAgentResponse": [
+      {
+        "command": "vibe-monitor hook cursor",
+        "timeout": 5
+      }
+    ],
+    "stop": [
+      {
+        "command": "vibe-monitor hook cursor",
+        "timeout": 5
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "vibe-monitor hook cursor",
+        "timeout": 5
+      }
+    ]
+  }
+}

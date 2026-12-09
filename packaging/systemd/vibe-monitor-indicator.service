@@ -1,0 +1,13 @@
+[Unit]
+Description=Vibe Monitor Ubuntu panel indicator
+PartOf=graphical-session.target
+After=graphical-session.target vibe-monitor-daemon.service
+Wants=vibe-monitor-daemon.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/vibe-monitor indicator
+Restart=on-failure
+RestartSec=2s
+Environment=PYTHONUNBUFFERED=1
+Slice=app.slice

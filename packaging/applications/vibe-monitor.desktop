@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Vibe Monitor
+Name[zh_CN]=Vibe Monitor
+Comment=Open the AI coding status indicator
+Comment[zh_CN]=打开 AI 编程状态顶栏指示器
+Icon=vibe-monitor-idle
+Exec=/usr/bin/vibe-monitor start
+Terminal=false
+Categories=Utility;
+Keywords=AI;Monitor;Codex;Claude;Cursor;Hermes;
+StartupNotify=false
+Actions=Settings;
+
+[Desktop Action Settings]
+Name=Settings
+Name[zh_CN]=设置
+Exec=/usr/bin/vibe-monitor settings

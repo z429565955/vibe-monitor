@@ -1,0 +1,66 @@
+[notifications]
+# Recommended: use the panel menu's graphical Settings window. This file is
+# retained for advanced/manual configuration.
+# Avoid a completion alert when an agent immediately begins another turn.
+completion_delay_seconds = 5
+
+[notifications.desktop]
+enabled = true
+# Lock-screen notification history can be visible to other people.
+include_summary = false
+
+[notifications.wecom]
+enabled = false
+# Keep the complete webhook URL private. As an alternative, set the
+# VIBE_MONITOR_WECOM_WEBHOOK environment variable for the user service.
+webhook_url = ""
+mention_user_ids = []
+timeout_seconds = 5
+# Set true only if assistant/error summaries may leave this computer.
+include_summary = false
+
+[notifications.feishu]
+enabled = false
+# Default for reply/completion cards and summary attachments; alerts still send.
+completion_notifications = true
+# This channel is independent of notifications.wecom; both may stay enabled.
+# Keep these credentials private. They can instead be set through
+# VIBE_MONITOR_FEISHU_APP_ID, VIBE_MONITOR_FEISHU_APP_SECRET, and
+# VIBE_MONITOR_FEISHU_RECEIVE_ID in the user service environment file.
+app_id = ""
+app_secret = ""
+receive_id = ""
+receive_id_type = "open_id"
+allowed_operator_open_ids = []
+# Opt in: create one private group per linked worktree of configured projects.
+# Requires group creation/read/list permissions on the default bot.
+auto_worktree_groups = false
+# Includes file upload and file-message delivery for Markdown attachments.
+timeout_seconds = 30
+include_summary = false
+domain = "https://open.feishu.cn"
+# Replies stay off by default. Set all_projects to include the default recipient;
+# otherwise codex_reply_project selects one configured project group.
+# Codex operator IDs belong to that bot; the default bot uses allowed_operator_open_ids.
+codex_reply_project = ""
+codex_reply_all_projects = false
+codex_reply_operator_open_ids = []
+# Claude requires a Channels-enabled interactive session (vibe-monitor claude).
+claude_reply_project = ""
+claude_reply_all_project_groups = false
+# Unmapped projects: use the default bot and allowed_operator_open_ids.
+claude_reply_default_enabled = false
+claude_reply_operator_open_ids = []
+
+# Optional project groups. Add each notification bot and the default notification
+# bot to these groups. Unmatched projects keep the default recipient above.
+# [[notifications.feishu.projects]]
+# path = "/home/user/projects/example"
+# chat_id = "oc_REPLACE_ME"
+
+# Optional AI-specific notification identities; secrets stay in user config.
+# Repeat for codex, claude, cursor, devin, hermes, or antigravity.
+# [[notifications.feishu.bots]]
+# provider = "codex"
+# app_id = "cli_REPLACE_ME"
+# app_secret = "REPLACE_ME"

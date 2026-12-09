@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Vibe Monitor Indicator
+Name[zh_CN]=Vibe Monitor 顶栏状态
+Comment=Show local AI coding status in the desktop panel
+Comment[zh_CN]=在桌面顶栏显示本机 AI 编程状态
+TryExec=systemctl
+Exec=systemctl --user start --no-block vibe-monitor-indicator.service
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

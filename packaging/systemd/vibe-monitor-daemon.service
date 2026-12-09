@@ -1,0 +1,14 @@
+[Unit]
+Description=Vibe Monitor local AI status daemon
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/vibe-monitor daemon
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=30s
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-%h/.config/vibe-monitor/environment
+
+[Install]
+WantedBy=default.target

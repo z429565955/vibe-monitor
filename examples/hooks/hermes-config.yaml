@@ -1,0 +1,16 @@
+hooks:
+  pre_llm_call:
+    - command: /usr/bin/vibe-monitor hook hermes
+      timeout: 5
+  post_llm_call:
+    - command: /usr/bin/vibe-monitor hook hermes
+      timeout: 5
+  pre_approval_request:
+    - command: /usr/bin/vibe-monitor hook hermes
+      timeout: 5
+  post_approval_response:
+    - command: /usr/bin/vibe-monitor hook hermes
+      timeout: 5
+  on_session_end:
+    - command: /usr/bin/vibe-monitor hook hermes
+      timeout: 5

@@ -1,0 +1,16 @@
+# 更新记录 / Changelog
+
+应用版本日期来自随原安装包保存的 Debian changelog。GitHub 导入发生在 2026-12-09；导入提交不冒充原始开发历史。
+
+Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
+
+## 0.34.4 — 2026-11-25
+
+### 中文：Antigravity 额度左对齐
+
+- 将 Antigravity 的 5 小时额度文字与其他菜单项左对齐。
+
+### English: Align Antigravity quota labels
+
+- Left-align Antigravity five-hour quota rows with other menu labels.
+

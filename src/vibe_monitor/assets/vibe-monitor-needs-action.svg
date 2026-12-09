@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <title>Vibe Monitor 需要判断</title>
+  <g transform="translate(12 12) scale(1.12) translate(-12 -12)">
+    <path d="M12 2.8 22 20.5H2Z" fill="#F0B429" stroke="#7A5200" stroke-width="1" stroke-linejoin="round"/>
+    <rect x="10.8" y="8" width="2.4" height="7.1" rx="1.2" fill="#3B2A00"/>
+    <circle cx="12" cy="17.8" r="1.25" fill="#3B2A00"/>
+  </g>
+</svg>
