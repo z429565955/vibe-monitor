@@ -19,8 +19,9 @@ from ..config import (
 from ..codex_reply import submit_codex_reply
 from ..claude_channel import submit_claude_reply
 from ..feishu_reply import FeishuReplyBridge, ReplyError
+from .feishu_discovery import discover_group_roots, new_project_for_event, registered_worktrees
 from .feishu_worktrees import (
-    ensure_worktree_chat, orca_worktree_names, sync_worktree_chat_name,
+    ensure_worktree_chat, invite_project_bots, orca_worktree_names, project_bot_ids, sync_worktree_chat_name,
     worktree_needing_chat,
 )
 from ..model import AgentEvent, EventType, REPLY_EVENTS
@@ -106,6 +107,8 @@ class FeishuNotifier(BaseNotifier):
         self._name_sync_stop = threading.Event()
         self._name_sync_thread: threading.Thread | None = None
         self._synced_worktree_names: dict[tuple[str, str], str] = {}
+        self._invited_chats: set[str] = set()
+        self._invitation_lock = threading.Lock()
         self._closed = False
         self._start_error: str | None = None
         self._provider_notifiers = {}
@@ -171,7 +174,7 @@ class FeishuNotifier(BaseNotifier):
             self._thread.start()
             if self._config.auto_worktree_groups:
                 self._name_sync_thread = threading.Thread(
-                    target=self._run_name_sync, name="vibe-monitor-worktree-names", daemon=True,
+                    target=self._run_name_sync, name="vibe-monitor-project-groups", daemon=True,
                 )
                 self._name_sync_thread.start()
 
@@ -199,23 +202,37 @@ class FeishuNotifier(BaseNotifier):
                 and (self._name_sync_thread is None or not self._name_sync_thread.is_alive()))
 
     def _run_name_sync(self) -> None:
-        while not self._name_sync_stop.wait(30):
+        delay = 1
+        while not self._name_sync_stop.wait(delay):
             if not self._channel_ready():
                 continue
+            delay = 30
             try:
                 self._sync_worktree_names()
             except Exception as error:
-                # This background cosmetic update must not interrupt delivery.
-                LOGGER.warning("Worktree group name sync failed: %s", self._redact(error))
+                LOGGER.warning("Feishu project group sync failed: %s", self._redact(error))
 
     def _sync_worktree_names(self) -> None:
-        names = orca_worktree_names()
         with self._routing_lock:
             if not self._config.auto_worktree_groups or not self._channel_ready():
                 return
             current = load_config().notifications.feishu
             if replace(current, projects=()) != replace(self._config, projects=()):
-                raise NotificationError("Feishu settings changed; restart before syncing worktree names")
+                raise NotificationError("Feishu settings changed; restart before syncing project groups")
+            if current.projects != self._config.projects:
+                self._enable_project_replies(current)
+                self._config = current
+        chats = {route.chat_id for route in current.projects}
+        with self._invitation_lock:
+            self._invited_chats.intersection_update(chats)
+        for chat_id in sorted(chats):
+            if self._name_sync_stop.is_set():
+                return
+            self._invite_bots(chat_id)
+        discover_group_roots(current, "git", registered_worktrees(current), self._discover_worktree)
+        main_projects: set[Path] = set()
+        names = orca_worktree_names(main_projects=main_projects)
+        discover_group_roots(current, "orca", main_projects, self._discover_project)
         # HTTP name changes must not hold up notification routing.
         for route in current.projects:
             if self._name_sync_stop.is_set():
@@ -232,6 +249,25 @@ class FeishuNotifier(BaseNotifier):
             else:
                 self._synced_worktree_names[key] = name
 
+    def _invite_bots(self, chat_id: str) -> None:
+        with self._invitation_lock:
+            if chat_id in self._invited_chats or not self._channel_ready():
+                return
+            try:
+                invite_project_bots(self._channel.client, chat_id, project_bot_ids(self._config))
+            except Exception as error:
+                # One unavailable app must not suppress another bot's notifications.
+                LOGGER.warning("Feishu project bot invitation will retry for %s: %s", chat_id, self._redact(error))
+            else:
+                self._invited_chats.add(chat_id)
+
+    def _discover_worktree(self, root: Path) -> None:
+        self._project_chat(project_notification_keys(str(root)))
+        if not any(Path(route.path).expanduser().resolve() == root for route in self._config.projects):
+            raise NotificationError("Worktree route changed during discovery")
+
+    def _discover_project(self, root: Path) -> None:
+        self._project_chat(project_routing_keys(str(root)), main_project=root)
 
     def send(self, event: AgentEvent) -> None:
         keys = project_notification_keys(event.project)
@@ -239,16 +275,28 @@ class FeishuNotifier(BaseNotifier):
         # Pending actions, failures and inbound replies use their existing paths.
         if event.event_type in REPLY_EVENTS and not self._config.completion_enabled_from_keys(keys):
             return
+        if keys and self._config.auto_worktree_groups and self._config.project_chat_from_keys(keys) is None:
+            try:
+                newly_registered = new_project_for_event(self._config, keys)
+            except (OSError, ValueError, NotificationError) as error:
+                LOGGER.warning("Unable to check new Orca projects: %s", self._redact(error))
+            else:
+                if newly_registered is not None:
+                    self._discover_project(newly_registered)
         chat_id = self._project_chat(keys)
         notifier = self
         if chat_id is not None:
+            if self._config.auto_worktree_groups:
+                self._invite_bots(chat_id)
             notifier = self._provider_notifiers.get(event.provider.strip().lower(), self)
         notifier._send_notification(event, chat_id=chat_id)
 
-    def _project_chat(self, keys: tuple[str, ...]) -> str | None:
+    def _project_chat(self, keys: tuple[str, ...], *, main_project: Path | None = None) -> str | None:
         # Notifications from several sessions can arrive together.
         with self._routing_lock:
-            root = worktree_needing_chat(self._config, keys)
+            if self._closed:
+                raise NotificationError("Feishu channel is shutting down")
+            root = main_project or worktree_needing_chat(self._config, keys)
             if root is None:
                 return self._config.project_chat_from_keys(keys)
             # Preserve settings edited since this daemon started. The final
@@ -257,7 +305,11 @@ class FeishuNotifier(BaseNotifier):
             current = load_config().notifications.feishu
             if replace(current, projects=()) != replace(self._config, projects=()):
                 raise NotificationError("Feishu settings changed; restart the daemon before creating worktree groups")
-            root = worktree_needing_chat(current, keys)
+            if main_project is not None:
+                exact = any(project_routing_keys(route.path)[0] == keys[0] for route in current.projects)
+                root = None if exact else main_project
+            else:
+                root = worktree_needing_chat(current, keys)
             if root is None:
                 self._enable_project_replies(current)
                 self._config = current
@@ -271,6 +323,8 @@ class FeishuNotifier(BaseNotifier):
             current = replace(current, projects=feishu.projects)
             self._enable_project_replies(current)
             self._config = current
+            with self._invitation_lock:
+                self._invited_chats.add(chat_id)
             return route.chat_id
 
     def _enable_project_replies(self, config: FeishuConfig) -> None:

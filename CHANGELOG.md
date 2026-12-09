@@ -4,6 +4,18 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.36.0 — 2026-12-02
+
+### 中文：项目群机器人与 worktree 发现
+
+- 邀请已配置的 AI 机器人加入项目群，并核对应用 ID。
+- 在首次通知前发现新增 Orca 项目和已登记的 Git worktree。
+
+### English: Project-group bots and worktree discovery
+
+- Invite configured AI bots to project groups and verify app IDs.
+- Discover new local Orca projects and registered Git worktrees before their first notification.
+
 ## 0.35.2 — 2026-12-01
 
 ### 中文：Antigravity 完成正文与图标

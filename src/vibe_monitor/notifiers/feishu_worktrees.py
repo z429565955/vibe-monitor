@@ -11,14 +11,17 @@ from uuid import NAMESPACE_URL, uuid5
 from ..config import FeishuConfig, git_worktree_roots, project_routing_keys
 from .base import NotificationError
 
+_MAX_BOTS_PER_INVITATION = 5
 
-def orca_worktree_names() -> dict[str, str]:
+def orca_worktree_names(*, main_projects: set[Path] | None = None) -> dict[str, str]:
     """Read local Orca display names; never launch Orca or mutate a checkout."""
     executable = shutil.which("orca-ide")
     if executable is None:
         candidate = Path.home() / ".local/bin/orca-ide"
         executable = str(candidate) if candidate.is_file() else None
     if executable is None:
+        if main_projects is not None:
+            raise NotificationError("Orca project inventory unavailable")
         return {}
     # Bare `orca` on Linux is the GNOME screen reader, not this CLI.
     try:
@@ -35,11 +38,14 @@ def orca_worktree_names() -> dict[str, str]:
         raise NotificationError("Orca worktree names unavailable or incomplete; keeping existing group names")
     names = {}
     for item in data["worktrees"]:
-        if (not isinstance(item, dict) or item.get("hostId") != "local"
-                or item.get("isMainWorktree") is not False):
+        if not isinstance(item, dict) or item.get("hostId") != "local":
             continue
         path, name = item.get("path"), item.get("displayName")
-        if not isinstance(path, str) or not Path(path).is_absolute() or not isinstance(name, str) or not name.strip():
+        if not isinstance(path, str) or not Path(path).is_absolute():
+            continue
+        if item.get("isMainWorktree") is True and main_projects is not None:
+            main_projects.add(Path(path).resolve())
+        if item.get("isMainWorktree") is not False or not isinstance(name, str) or not name.strip():
             continue
         path = str(Path(path).resolve())
         if path in names:
@@ -104,12 +110,33 @@ def _request(client: Any, method: str, uri: str, *, queries=(), body=None) -> di
     return payload["data"]
 
 
+def project_bot_ids(config: FeishuConfig) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(bot.app_id for bot in config.bots if bot.app_id != config.app_id))
+
+
+def invite_project_bots(client: Any, chat_id: str, bots: tuple[str, ...]) -> None:
+    failures = []
+    for start in range(0, len(bots), _MAX_BOTS_PER_INVITATION):
+        batch = bots[start:start + _MAX_BOTS_PER_INVITATION]
+        try:
+            result = _request(client, "POST", f"/open-apis/im/v1/chats/{chat_id}/members",
+                              queries=(("member_id_type", "app_id"),), body={"id_list": list(batch)})
+        except NotificationError as error:
+            failures.append(str(error))
+            continue
+        for field in ("invalid_id_list", "not_existed_id_list", "pending_approval_id_list"):
+            if result.get(field) != []:
+                failures.append(field)
+    if failures:
+        raise NotificationError(f"Feishu bot invitation incomplete ({', '.join(failures)})", retryable=True)
+
+
 def ensure_worktree_chat(client: Any, config: FeishuConfig, root: Path) -> str:
     """Reuse our exact marker after a crash; never identify a group by its name."""
     operators = tuple(dict.fromkeys(config.allowed_operator_open_ids))
     if not operators:
         raise NotificationError("Worktree groups require a configured human operator")
-    bots = tuple(dict.fromkeys(bot.app_id for bot in config.bots if bot.app_id != config.app_id))
+    bots = project_bot_ids(config)
     key = project_routing_keys(str(root))[0]
     marker = f"Vibe Monitor worktree {key}"
     matches = []
@@ -140,7 +167,7 @@ def ensure_worktree_chat(client: Any, config: FeishuConfig, root: Path) -> str:
             "name": worktree_chat_name(root.name),
             "description": marker,
             "owner_id": operators[0], "user_id_list": list(operators),
-            "bot_id_list": list(bots), "chat_mode": "group", "chat_type": "private",
+            "bot_id_list": list(bots[:_MAX_BOTS_PER_INVITATION]), "chat_mode": "group", "chat_type": "private",
             "group_message_type": "chat", "join_message_visibility": "not_anyone",
             "leave_message_visibility": "not_anyone",
         })
@@ -150,7 +177,9 @@ def ensure_worktree_chat(client: Any, config: FeishuConfig, root: Path) -> str:
     details = _request(client, "GET", f"/open-apis/im/v1/chats/{chat_id}",
                        queries=(("user_id_type", "open_id"),))
     if (details.get("owner_id") not in operators or details.get("chat_type") != "private"
-            or int(details.get("user_count", 0)) < len(operators)
-            or int(details.get("bot_count", 0)) < len(bots) + 1):
+            or int(details.get("user_count", 0)) < len(operators)):
         raise NotificationError("Worktree chat owner or membership is incomplete; route not enabled")
+    # A total bot count can include unrelated apps. Confirm the exact requested IDs,
+    # including when recovering a previously created chat after an interrupted save.
+    invite_project_bots(client, chat_id, bots)
     return chat_id

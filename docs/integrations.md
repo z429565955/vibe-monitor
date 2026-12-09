@@ -195,8 +195,7 @@ The default bot and explicitly enabled reply bots use WebSocket connections.
 Pending-action notices use the same provider identity and project routing as
 other notifications. The status adapter discards question input, options and
 plan content; ordinary replies retain their app-specific operator allowlists.
-All required bots must already be members of the project group. Configuring
-Devin's notification identity is used by the current local hook adapter below.
+With automatic group management enabled, the default bot invites configured provider app IDs to bound chats. It must already belong to manually bound chats and have permission to invite. Failed or pending invitations are retried by the background worker.
 
 ### Completion push preferences (0.32.0)
 
@@ -215,17 +214,9 @@ follow-ups also obey the outbound preference. Saving settings uses the existing
 compare-and-save check and daemon restart; it never overwrites concurrently
 created routes. Missing preferences keep the previous send behavior.
 
-### Independent Git worktree groups (0.27.0)
+### Automatic project and worktree groups (0.36.0)
 
-`notifications.feishu.auto_worktree_groups=true` enables lazy creation of one
-private chat per registered linked checkout of a configured main project. The
-setting is off by default. Without it, 0.26 main-group inheritance remains.
-Explicit worktree/subdirectory routes take precedence. Unconfigured repositories,
-standalone clones, bare repositories and non-Git folders keep directory/default
-routing. Git lookups ignore inherited `GIT_*` variables and never modify Git.
-
-The first notification, including pending attention, identifies the checkout from Git's read-only
-NUL-delimited worktree listing.
+With `notifications.feishu.auto_worktree_groups=true`, the daemon checks local Orca main projects and registered worktrees of bound Git projects about every 30 seconds. The first complete inventory establishes a baseline. Later additions get their own group, including additions discovered after a restart. Existing worktrees still support creation on the first eligible notification. Explicit directory bindings take precedence. Other directories keep the configured default destination. Git discovery uses its NUL-delimited worktree listing.
 The default bot creates the chat, invites its configured human operators (first
 operator owns it), and the configured provider bots. This requires chat creation,
 chat info and bot chat-list scopes on the default app. Existing reply permissions

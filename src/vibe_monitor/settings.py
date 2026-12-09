@@ -675,12 +675,12 @@ class SettingsWindow:
         row = self._section(grid, 0, "每个项目一个群聊")
         grid.attach(self._description(
             "项目目录及其子目录的通知发送到对应群；嵌套目录优先匹配更具体的配置。"
-            "开启下方选项后，已配置主项目的 worktree 首次通知时自动建立独立群。"
-            "未开启时沿用主项目群；未配置主项目时使用默认入口。"
-            "请将通知机器人和默认审批机器人加入项目群。"
+            "开启自动管理后，新登记的本机 Orca 项目和已配置项目的新 Git worktree 会自动建群。"
+            "手动绑定群时请先加入默认机器人，并赋予它邀请成员的权限。"
+            "默认机器人会邀请所有已配置的 AI 机器人。"
         ), 0, row, 2, 1)
         row += 1
-        self._auto_worktree_groups = self._Gtk.CheckButton(label="为每个 Git worktree 自动建立独立群")
+        self._auto_worktree_groups = self._Gtk.CheckButton(label="自动建立项目及 worktree 群并邀请全部 AI 机器人")
         self._auto_worktree_groups.set_active(config.auto_worktree_groups)
         self._auto_worktree_groups.connect("toggled", lambda _button: self._sync_feishu_sensitivity())
         grid.attach(self._auto_worktree_groups, 0, row, 2, 1)
