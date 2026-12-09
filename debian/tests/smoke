@@ -1,0 +1,47 @@
+#!/bin/sh
+set -eu
+
+python3 -c 'from vibe_monitor.model import AgentEvent, EventType; AgentEvent("smoke", "session", EventType.RUN_STARTED)'
+python3 -c 'from vibe_monitor.model import AgentEvent, EventType; from vibe_monitor.notifiers.html_summary import format_html_summary_attachment; a = format_html_summary_attachment(AgentEvent("smoke", "session", EventType.RUN_COMPLETED, summary="| A | B |\n| --- | --- |\n| 1 | 2 |")); assert a.filename.endswith(".html") and b"<table>" in a.content'
+python3 -c 'from lark_channel import FeishuChannel; assert FeishuChannel'
+python3 -c 'from lark_channel.core.utils.decryptor import AESCipher; assert AESCipher'
+python3 -c 'from importlib.resources import files; assert (files("vibe_monitor") / "assets" / "vibe-monitor-working.svg").is_file()'
+python3 -c 'import gi; gi.require_version("Gtk", "3.0"); gi.require_version("AyatanaAppIndicator3", "0.1"); from gi.repository import AyatanaAppIndicator3, Gtk'
+vibe-monitor --help >/dev/null
+test -f /usr/lib/systemd/user/vibe-monitor-daemon.service
+test -f /usr/lib/systemd/user/vibe-monitor-indicator.service
+test -f /usr/share/applications/vibe-monitor.desktop
+test -f /usr/share/icons/hicolor/scalable/apps/vibe-monitor-idle.svg
+vibe-monitor integrations >/dev/null
+
+smoke_root="$(mktemp -d)"
+daemon_pid=""
+cleanup() {
+    if [ -n "$daemon_pid" ]; then
+        kill "$daemon_pid" 2>/dev/null || true
+    fi
+    rm -rf "$smoke_root"
+}
+trap cleanup EXIT
+mkdir -p "$smoke_root/home"
+export HOME="$smoke_root/home"
+export VIBE_MONITOR_CONFIG_DIR="$smoke_root/config"
+export VIBE_MONITOR_STATE_DIR="$smoke_root/state"
+export VIBE_MONITOR_RUNTIME_DIR="$smoke_root/runtime"
+
+port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+export VIBE_MONITOR_ENDPOINT="tcp://127.0.0.1:$port"
+vibe-monitor daemon >/tmp/vibe-monitor-autopkgtest.log 2>&1 &
+daemon_pid=$!
+
+ready=false
+for _ in $(seq 1 30); do
+    if vibe-monitor ping >/dev/null 2>&1; then
+        ready=true
+        break
+    fi
+    sleep 0.1
+done
+test "$ready" = true
+vibe-monitor emit run_started --provider smoke --session-id session >/dev/null
+vibe-monitor status | grep -q '"aggregate_state": "working"'

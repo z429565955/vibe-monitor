@@ -24,6 +24,7 @@ from .feishu_worktrees import (
     ensure_worktree_chat, invite_project_bots, orca_worktree_names, project_bot_ids, sync_worktree_chat_name,
     worktree_needing_chat,
 )
+from ..integrations.antigravity import recover_orca_stop_reply, recover_stop_reply
 from ..model import AgentEvent, EventType, REPLY_EVENTS
 from ..paths import state_dir
 from .base import (
@@ -338,6 +339,29 @@ class FeishuNotifier(BaseNotifier):
                 notifier._channel.update_policy(group_policy="allowlist", group_allowlist=list(dict.fromkeys(chat_ids)))
 
     def _send_notification(self, event: AgentEvent, *, chat_id: str | None = None) -> None:
+        notice = None
+        if (self._config.include_summary and event.provider == "antigravity"
+                and event.event_type is EventType.RUN_COMPLETED and event.metadata.get("source_event") == "Stop"):
+            source = event.metadata.get("summary_source", "hook")
+            if not event.summary:
+                # Only the delivery worker waits for a flush. Hooks return promptly.
+                for delay in (0, 0.2, 0.4):
+                    if delay:
+                        time.sleep(delay)
+                    summary = recover_stop_reply(event)
+                    if summary:
+                        source = "delivery_transcript"
+                        break
+                if not summary:
+                    summary = recover_orca_stop_reply(event)
+                    source = "orca_completed_turn" if summary else "missing"
+                event = replace(event, summary=summary)
+            if not event.summary:
+                notice = "未能读取 Antigravity 本轮的最终回复。"
+            LOGGER.log(logging.INFO if event.summary else logging.WARNING,
+                       "Antigravity stop %s at %s: hook=%s summary=%s characters=%d",
+                       event.session_id, event.occurred_at, event.metadata.get("summary_lookup", "unknown"),
+                       source, len(event.summary or ""))
         icon_key = self._antigravity_icon() if event.provider.lower() == "antigravity" else None
         message = format_event(
             event,
@@ -394,7 +418,7 @@ class FeishuNotifier(BaseNotifier):
             return
         self._send_payload({
             "card": _notification_card(
-                event, summary=event.summary if self._config.include_summary else None, icon_key=icon_key,
+                event, summary=event.summary if self._config.include_summary else None, notice=notice, icon_key=icon_key,
             ),
         }, chat_id=chat_id, event=event)
 

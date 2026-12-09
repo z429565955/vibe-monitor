@@ -1,0 +1,124 @@
+.TH VIBE-MONITOR 1 "December 2026" "vibe-monitor 0.36.1" "User Commands"
+.SH NAME
+vibe-monitor \- monitor local AI coding agent status
+.SH SYNOPSIS
+.B vibe-monitor
+.RI [ --verbose ]
+.I command
+.RI [ options ]
+.SH DESCRIPTION
+.B vibe-monitor
+receives lifecycle events from supported AI coding agents, aggregates their
+state, displays it in an Ubuntu panel indicator, and can send desktop or
+Enterprise WeChat or Feishu notifications. Choices, execution permissions and
+plan approvals only trigger pending-action notices. Answer in the original AI
+client. Hooks keep stdout empty and never wait for a phone decision. Ordinary
+quoted Codex and Claude follow-ups remain available.
+.PP
+The daemon uses a per-user Unix socket by default and does not listen on a
+public network interface.
+.PP
+The main top-bar menu displays Codex account names and remaining quotas directly,
+using the official Codex app-server. Add accounts as needed; only
+saved logins appear, without empty placeholders or a three-account limit.
+Each account submenu contains reset times, rename, and login actions.
+Settings provides a Codex quota management tab beside General, with manual refresh
+and account addition. The main menu refresh action updates both monitor state
+and all saved account quotas.
+Account names persist locally. Sign in through each slot's
+official browser link. Quotas refresh at startup, every hour, and on demand;
+missing or failed reads remain unknown. The monitor does not start tasks,
+switch the active Codex account, or reset limits.
+.SH WORKTREE ROUTING
+Enable auto_worktree_groups in Settings to create a private Feishu group for each
+linked worktree of a configured main project. Existing provider bots are reused;
+new groups immediately accept enabled Codex and Claude replies. Without this
+option, linked worktrees inherit the configured main project group.
+Explicit directory routes take priority; an unconfigured main uses the default
+recipient. Notifications, attachments and pending-action cards share this rule.
+Reply validation retains the original conversation and actual directory.
+.SH COMMANDS
+.TP
+.B claude [-- native-options]
+Open interactive Claude Code with the local Feishu Channels adapter.
+Requires native Channels support and startup confirmation; existing sessions
+cannot be attached. Keeps normal tool permissions. Explicitly resume an exited
+session with -- --resume UUID. Enable replies for configured project groups
+or one selected project in Settings. Pending actions reject new text; handle
+the original client prompt, then explicitly resend. Session exit or
+clear invalidates the old route.
+Separately enable claude_reply_default_enabled for unmatched projects sent by
+the default bot. It uses the default bot operator allowlist and exact quoted
+notification to select Claude or Codex, retaining one connection and separate
+binding files. Previously unbound notifications are not reconstructed.
+Prefer replies after a turn ends: while busy, native Channels may treat incoming
+text as external context without executing its instruction.
+.TP
+.B claude-channel
+Internal MCP stdio server launched by Claude; not a standalone user command.
+.TP
+.B daemon
+Run the local background service.
+.TP
+.B indicator
+Run the Ubuntu panel indicator.
+.TP
+.B settings
+Open the native graphical settings window. Values are validated and saved to
+the private per-user configuration before the daemon is restarted.
+.TP
+.B start
+Start the installed daemon and panel indicator. This is used by the visible
+desktop application launcher.
+.TP
+.B status
+Print the current aggregate state as JSON.
+.TP
+.B ping
+Check whether the daemon is reachable.
+.TP
+.B clear-errors
+Acknowledge and clear failed sessions.
+.TP
+.B emit
+Send one normalized event to the daemon.
+.TP
+.B hook
+Read one provider hook object from standard input and forward normalized
+events to the daemon.
+.TP
+.B integrations
+Inspect automatic integration status. With
+.BR --install ,
+incrementally configure lifecycle observers for Cursor, Codex, Claude Code,
+Devin, Hermes Agent, Antigravity and DeepSeek Harness (DSH NEXT Desktop).
+.TP
+.B init-config
+Create a private example configuration in the user's XDG configuration
+directory.
+.SH FILES
+.TP
+.I ~/.config/vibe-monitor/config.toml
+Per-user notification configuration.
+.TP
+.I ~/.config/vibe-monitor/environment
+Optional environment file loaded by the systemd user service.
+.TP
+.I ~/.cursor/hooks.json
+Cursor user-level Hook configuration containing incrementally merged observers.
+.TP
+.I ~/.local/state/vibe-monitor/state.json
+Minimal same-boot recovery state.
+.TP
+.I $XDG_RUNTIME_DIR/vibe-monitor/monitor.sock
+Default per-user Unix socket.
+.SH PRIVACY
+Notification summaries are disabled by default. Enterprise WeChat webhook
+URLs are secrets and should only be stored in private user configuration.
+When summaries are enabled, long completion output is sent to Enterprise
+WeChat as an in-memory Markdown attachment and to Feishu as a styled HTML
+attachment with scrollable tables. Enterprise WeChat uses
+chunked-text fallback; Feishu uses one bounded preview if file delivery fails.
+.SH SEE ALSO
+Full integration examples are installed under
+.IR /usr/share/doc/vibe-monitor/ .

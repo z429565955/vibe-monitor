@@ -4,29 +4,30 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vibe-monitor"
-version = "0.36.0"
+version = "0.36.1"
 description = "A local status monitor for AI coding agents on Ubuntu"
-requires-python = ">=3.11"
 readme = "README.md"
+requires-python = ">=3.11"
 license = {text = "MIT"}
+authors = [{ name = "vibe-monitor contributors" }]
 dependencies = [
-    "markdown-it-py<5,>=3",
-    "httpx<1,>=0.24",
+    "markdown-it-py>=3,<5",
+    "httpx>=0.24,<1",
     "pycryptodome>=3.9",
     "requests>=2.25",
     "requests-toolbelt>=0.9",
-    "ruamel.yaml<0.19,>=0.18",
-    "websockets<16,>=11"
+    "ruamel.yaml>=0.18,<0.19",
+    "websockets>=11,<16",
 ]
 
 [project.scripts]
 vibe-monitor = "vibe_monitor.cli:main"
 
 [tool.setuptools]
-package-dir = {"" = "src"}
+package-dir = { "" = "src" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-vibe_monitor = ["assets/*.svg", "assets/*.png", "integrations/*.mjs"]
+vibe_monitor = ["assets/*.svg", "assets/antigravity.png", "integrations/*.mjs"]

@@ -1,0 +1,206 @@
+from __future__ import annotations
+
+import unittest
+from unittest.mock import Mock, patch
+
+from vibe_monitor.indicator import (
+    IndicatorController,
+    STATE_PRESENTATIONS,
+    build_argument_parser,
+    coerce_monitor_state,
+    format_active_provider_label,
+    format_snapshot_details,
+    icon_path_for_state,
+    presentation_for_state,
+    state_from_snapshot,
+)
+from vibe_monitor.model import MonitorState
+
+
+class IndicatorHelperTests(unittest.TestCase):
+    def test_top_bar_refresh_updates_state_and_codex_quotas(self) -> None:
+        controller = object.__new__(IndicatorController)
+        controller._set_demo_state = Mock()
+        controller._codex_usage = Mock()
+        controller._antigravity_usage = Mock()
+        controller.poll_once = Mock()
+
+        controller._on_refresh(None)
+
+        controller._set_demo_state.assert_called_once_with(None)
+        controller._codex_usage.refresh.assert_called_once_with()
+        controller._antigravity_usage.refresh.assert_called_once_with()
+        controller.poll_once.assert_called_once_with()
+
+    def test_settings_share_the_running_quota_controller_and_reuse_the_window(self) -> None:
+        controller = object.__new__(IndicatorController)
+        controller._Gtk = Mock()
+        controller._codex_usage = Mock()
+        controller._antigravity_usage = Mock()
+        controller._settings_window = None
+        with patch("vibe_monitor.settings.SettingsWindow") as build:
+            controller._on_settings(None)
+            build.assert_called_once_with(Gtk=controller._Gtk, codex_usage=controller._codex_usage,
+                                          antigravity_usage=controller._antigravity_usage)
+            window = build.return_value
+            window.show.assert_called_once_with()
+            controller._on_settings(None)
+            window.present.assert_called_once_with()
+            build.assert_called_once()
+            window.connect_destroy.call_args.args[0]()
+        self.assertIsNone(controller._settings_window)
+        controller._codex_usage.close.assert_not_called()
+
+    def test_all_four_states_have_unique_icons_colors_and_labels(self) -> None:
+        self.assertEqual(set(MonitorState), set(STATE_PRESENTATIONS))
+        presentations = list(STATE_PRESENTATIONS.values())
+        self.assertEqual(4, len({item.icon_name for item in presentations}))
+        self.assertEqual(4, len({item.color for item in presentations}))
+        self.assertEqual(4, len({item.label for item in presentations}))
+        self.assertEqual(
+            {
+                MonitorState.IDLE: "#5B9CF6",
+                MonitorState.WORKING: "#36C58B",
+                MonitorState.NEEDS_ACTION: "#F0B429",
+                MonitorState.ERROR: "#E85D68",
+            },
+            {state: item.color for state, item in STATE_PRESENTATIONS.items()},
+        )
+        self.assertEqual("已就绪", STATE_PRESENTATIONS[MonitorState.IDLE].label)
+
+    def test_each_icon_asset_exists(self) -> None:
+        for state in MonitorState:
+            with self.subTest(state=state):
+                path = icon_path_for_state(state)
+                self.assertTrue(path.is_file(), path)
+                self.assertEqual(".svg", path.suffix)
+                self.assertIn(
+                    STATE_PRESENTATIONS[state].color,
+                    path.read_text(encoding="utf-8"),
+                )
+                expected_scale = (
+                    "scale(1.12)"
+                    if state is MonitorState.NEEDS_ACTION
+                    else "scale(1.14)"
+                )
+                self.assertIn(expected_scale, path.read_text(encoding="utf-8"))
+
+    def test_demo_mode_overrides_indicator_without_changing_daemon_state(self) -> None:
+        class Recorder:
+            def __init__(self) -> None:
+                self.calls: list[tuple[object, ...]] = []
+
+            def set_icon_full(self, *args: object) -> None:
+                self.calls.append(("icon", *args))
+
+            def set_label(self, *args: object) -> None:
+                self.calls.append(("label", *args))
+
+        controller = object.__new__(IndicatorController)
+        controller._indicator = Recorder()
+        controller._status_item = Recorder()
+        controller._details_item = Recorder()
+        controller._demo_state = None
+        demo_changes: list[MonitorState | None] = []
+        controller._demo_state_setter = demo_changes.append
+
+        controller._set_demo_state(MonitorState.IDLE)
+        controller._apply_demo_state(MonitorState.IDLE)
+
+        self.assertEqual(MonitorState.IDLE, controller._demo_state)
+        self.assertEqual([MonitorState.IDLE], demo_changes)
+        self.assertIn(
+            (
+                "icon",
+                str(icon_path_for_state(MonitorState.IDLE)),
+                "Vibe Monitor 已就绪，蓝色空心圆图标",
+            ),
+            controller._indicator.calls,
+        )
+        self.assertIn(("label", "演示", "Hermes +99"), controller._indicator.calls)
+        self.assertIn(("label", "演示：已就绪"), controller._status_item.calls)
+
+    def test_snapshot_state_defaults_to_idle_and_rejects_unknown_values(self) -> None:
+        self.assertEqual(MonitorState.IDLE, state_from_snapshot({}))
+        self.assertEqual(
+            MonitorState.NEEDS_ACTION,
+            state_from_snapshot({"aggregate_state": "needs_action"}),
+        )
+        self.assertEqual(MonitorState.ERROR, coerce_monitor_state("unexpected"))
+
+    def test_snapshot_details_are_ordered_and_bad_counts_are_safe(self) -> None:
+        details = format_snapshot_details(
+            {
+                "counts": {
+                    "working": 2,
+                    "needs_action": "1",
+                    "error": -3,
+                    "idle": "bad",
+                }
+            }
+        )
+        self.assertEqual("工作 2 · 待判断 1 · 错误 0 · 待机 0", details)
+        self.assertEqual("尚无活动会话", format_snapshot_details({}))
+
+    def test_presentations_include_shape_in_accessible_description(self) -> None:
+        for state in MonitorState:
+            with self.subTest(state=state):
+                item = presentation_for_state(state)
+                self.assertIn("图标", item.accessible_description)
+
+    def test_top_bar_names_the_single_active_provider(self) -> None:
+        snapshot = {
+            "aggregate_state": "working",
+            "sessions": [
+                {"provider": "codex", "state": "working"},
+                {"provider": "claude", "state": "idle"},
+            ],
+        }
+        self.assertEqual("Codex", format_active_provider_label(snapshot))
+        snapshot["sessions"] = [{"provider": "hermes", "state": "working"}]
+        self.assertEqual("Hermes", format_active_provider_label(snapshot))
+        snapshot["sessions"] = [{"provider": "cursor", "state": "working"}]
+        self.assertEqual("Cursor", format_active_provider_label(snapshot))
+
+    def test_top_bar_combines_and_deduplicates_active_providers(self) -> None:
+        snapshot = {
+            "aggregate_state": "working",
+            "sessions": [
+                {"provider": "codex", "state": "working"},
+                {"provider": "codex", "state": "working"},
+                {"provider": "claude", "state": "working"},
+            ],
+        }
+        self.assertEqual("Codex + Claude", format_active_provider_label(snapshot))
+
+        snapshot["sessions"].append(
+            {"provider": "hermes", "state": "working"}
+        )
+        self.assertEqual("Codex +2", format_active_provider_label(snapshot))
+
+    def test_top_bar_follows_priority_and_clears_when_idle(self) -> None:
+        snapshot = {
+            "aggregate_state": "needs_action",
+            "sessions": [
+                {"provider": "claude", "state": "working"},
+                {"provider": "hermes", "state": "needs_action"},
+            ],
+        }
+        self.assertEqual("Hermes", format_active_provider_label(snapshot))
+        self.assertEqual(
+            "",
+            format_active_provider_label(
+                {
+                    "aggregate_state": "idle",
+                    "sessions": [{"provider": "codex", "state": "idle"}],
+                }
+            ),
+        )
+
+    def test_indicator_argument_parser_accepts_cli_forwarded_options(self) -> None:
+        args = build_argument_parser().parse_args(["--poll-interval", "2.5"])
+        self.assertEqual(2.5, args.poll_interval)
+
+
+if __name__ == "__main__":
+    unittest.main()

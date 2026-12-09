@@ -1,0 +1,11 @@
+# Build-time packages for Ubuntu 24.04 and later.
+build-essential
+debhelper
+devscripts
+dh-python
+dpkg-dev
+pybuild-plugin-pyproject
+python3-all
+python3-setuptools
+python3-markdown-it
+python3-ruamel.yaml

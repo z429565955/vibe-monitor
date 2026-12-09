@@ -1,0 +1,10 @@
+packaging/systemd/vibe-monitor-daemon.service usr/lib/systemd/user/
+packaging/systemd/vibe-monitor-indicator.service usr/lib/systemd/user/
+packaging/autostart/vibe-monitor-indicator.desktop etc/xdg/autostart/
+packaging/applications/vibe-monitor.desktop usr/share/applications/
+src/vibe_monitor/assets/vibe-monitor-*.svg usr/share/icons/hicolor/scalable/apps/
+config.example.toml usr/share/doc/vibe-monitor/examples/
+docs/integrations.md usr/share/doc/vibe-monitor/
+examples/hooks/* usr/share/doc/vibe-monitor/examples/hooks/
+vendor/lark-channel-sdk/SOURCE.md usr/share/doc/vibe-monitor/vendor/lark-channel-sdk/
+vendor/lark-channel-sdk/THIRD_PARTY_NOTICES.md usr/share/doc/vibe-monitor/vendor/lark-channel-sdk/

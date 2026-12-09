@@ -1,0 +1,42 @@
+Source: vibe-monitor
+Section: utils
+Priority: optional
+Maintainer: Vibe Monitor Contributors <maintainers@example.invalid>
+Build-Depends:
+ debhelper-compat (= 13),
+ dh-python,
+ pybuild-plugin-pyproject,
+ python3-all,
+ python3-markdown-it,
+ python3-httpx,
+ python3-pycryptodome,
+ python3-requests,
+ python3-requests-toolbelt,
+ python3-ruamel.yaml,
+ python3-setuptools,
+ python3-websockets
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: vibe-monitor
+Architecture: all
+Depends:
+ ${misc:Depends},
+ ${python3:Depends},
+ gir1.2-ayatanaappindicator3-0.1,
+ gir1.2-gtk-3.0,
+ libnotify-bin,
+ python3-gi,
+ python3-markdown-it,
+ python3-httpx,
+ python3-pycryptodome,
+ python3-requests,
+ python3-requests-toolbelt,
+ python3-ruamel.yaml,
+ python3-websockets
+Recommends: gnome-shell-extension-appindicator | gnome-shell-ubuntu-extensions
+Description: local status monitor for AI coding agents
+ Vibe Monitor aggregates lifecycle events from Cursor, Codex, Claude Code,
+ Devin Local, Hermes Agent, Antigravity and DeepSeek Harness. It displays the aggregate
+ state in the Ubuntu panel. It can send local, Enterprise WeChat, or Feishu
+ notifications. Choices and permissions stay in the original AI client.

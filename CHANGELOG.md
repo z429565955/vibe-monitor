@@ -4,6 +4,18 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.36.1 — 2026-12-02
+
+### 中文：补全 Antigravity 完成摘要
+
+- 飞书发送前复查当前回合，补取缺失的最终回复。
+- 没有可核实正文时明确提示。
+
+### English: Recover Antigravity completion summaries
+
+- Recheck the current turn for a missing final answer before Feishu delivery.
+- Explicitly report when no verifiable final reply is available.
+
 ## 0.36.0 — 2026-12-02
 
 ### 中文：项目群机器人与 worktree 发现

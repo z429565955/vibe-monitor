@@ -75,7 +75,7 @@ vibe-monitor hook antigravity --event Stop
 Missing or invalid `fullyIdle` cannot produce a successful completion.
 Tool permission prompts that are not represented by `ask_permission` have no
 separate documented permission-wait hook, so they cannot reliably turn the lamp yellow.
-On successful completion, the hook reads the final record of the current conversation’s local transcript. A completed model reply supplies the summary to channels with summaries enabled. If the compact transcript marks the text as truncated, the same step in the full transcript supplies the answer. A missing or ambiguous reply leaves the summary empty. The adapter omits prompts, reasoning, tool arguments and raw errors.
+On successful completion, the hook accepts the visible last assistant message or reads the final record of the current conversation’s local transcript. A completed model reply supplies the summary to channels with summaries enabled. If the compact transcript marks the text as truncated, the same step in the full transcript supplies the answer. If the hook returns no summary, the Feishu worker checks the UUID-specific conversation log near the stop time and allows a brief flush delay. The local Orca host can also supply a visible reply for an identified completion with the same session, host turn and stop time. A missing or ambiguous reply is identified on the card. The service logs the lookup outcome, source and character count for diagnosis. The adapter omits prompts, reasoning, tool arguments and raw errors.
 Hooks leave stdout empty, use the existing 0.75-second local IPC timeout and never
 return an approval, inject a prompt, resume a session or handle Feishu text replies.
 

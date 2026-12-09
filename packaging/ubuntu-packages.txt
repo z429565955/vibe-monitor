@@ -1,0 +1,20 @@
+# Runtime dependencies for the GTK 3 / Ayatana panel frontend.
+# Install with: sudo apt install $(grep -Ev '^(#|$)' packaging/ubuntu-packages.txt)
+python3
+python3-venv
+python3-gi
+python3-markdown-it
+python3-httpx
+python3-pycryptodome
+python3-requests
+python3-requests-toolbelt
+python3-ruamel.yaml
+python3-websockets
+gir1.2-gtk-3.0
+gir1.2-ayatanaappindicator3-0.1
+libayatana-appindicator3-1
+libnotify-bin
+
+# GNOME StatusNotifierItem host. This is a real package on Ubuntu 24.04 and a
+# virtual package provided by gnome-shell-ubuntu-extensions on Ubuntu 26.04.
+gnome-shell-extension-appindicator
