@@ -15,4 +15,4 @@ upstream's default `Crypto` namespace.
 Local WebSocket lifecycle patch (Vibe Monitor 0.20.1): each client uses an
 owned asyncio.Runner instead of the upstream module-global loop. Message and
 fragment-expiry tasks run on that loop; stop cancels only that client and
-drains its tasks. This lets Codex replies and QuantServer approvals coexist.
+drains its tasks. This allows independent bot clients to coexist.

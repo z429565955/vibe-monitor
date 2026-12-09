@@ -4,6 +4,16 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 2026-12-09 — 首次 GitHub 发布 / First GitHub publication
+
+- 新增中文与英文使用说明、原生组件示例图、架构图和历史来源说明。
+- 为最近 10 个历史版本补齐双语更新记录、标签和原始安装包。
+- 本次只整理文档和发布历史，不改变 0.38.0 的运行代码或重新安装本机应用。
+
+- Add Chinese and English guides, native UI examples, architecture diagrams, and release provenance.
+- Import ten historical versions with bilingual notes, tags, and original installers.
+- Documentation and publication only; the 0.38.0 runtime and installed local application are unchanged.
+
 ## 0.38.0 — 2026-12-09
 
 ### 中文：Gemini 账户排序

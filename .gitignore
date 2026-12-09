@@ -13,3 +13,17 @@ debian/files
 debian/vibe-monitor/
 debian/*.debhelper
 debian/*.substvars
+
+# Local maintainer instructions and machine-specific handoff notes
+AGENTS.md
+UBUNTU_HANDOFF.md
+.agents/
+.codex/
+
+# Private local configuration and account state
+.env
+.env.*
+!.env.example
+config.toml
+auth.json
+.local/

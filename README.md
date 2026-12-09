@@ -1,32 +1,146 @@
-# Vibe Monitor 0.38.0
+# Vibe Monitor
 
-Ubuntu 顶栏的 AI 编程状态、通知和账户额度监控。
+**在 Ubuntu 顶栏查看 AI 编程任务状态、账户额度和待处理提醒。**
 
-AI coding-agent status, notifications, and account quotas in the Ubuntu top bar.
+[English](README.en.md) · [下载 Releases](https://github.com/z429565955/vibe-monitor/releases) · [更新记录](CHANGELOG.md) · [接入文档](docs/integrations.md)
 
-[中文使用说明](https://github.com/z429565955/vibe-monitor/blob/main/README.md) · [English guide](https://github.com/z429565955/vibe-monitor/blob/main/README.en.md) · [This release](https://github.com/z429565955/vibe-monitor/releases/tag/v0.38.0) · [Changelog](CHANGELOG.md)
+Vibe Monitor 适合同时使用多个 AI 编程工具、多个项目或多个订阅账户的 Ubuntu 用户。它把分散在终端与编辑器里的状态汇总到一个顶栏入口，帮助你知道：**谁还在工作、谁在等你操作、哪一轮已经结束，以及账户还剩多少额度。**
 
-## 0.38.0 — 2026-12-09
+当前应用版本：**0.38.0**。界面主要使用中文，本文和英文说明介绍的是同一套功能。
 
-### 中文：Gemini 账户排序
+## 看起来是什么样
 
-- 新增“上移 / 下移”，保存后同步顶栏和设置卡片。
-- 保持各账户的额度、名称、档位及隐藏状态。
+### 顶栏下拉菜单：先看状态，再看额度
 
-### English: Gemini account ordering
+![Vibe Monitor 顶栏下拉菜单示例](docs/images/menu-demo.png)
 
-- Add move-up/down controls with persistent order shared by the menu and settings cards.
-- Preserve each account’s quotas, name, tier label, and hidden state.
+### 额度管理：账户名称、套餐、剩余比例与排序
 
+![Vibe Monitor 额度管理示例](docs/images/quota-demo.png)
 
-## Source provenance / 源码来源
+以上图片使用真实 GTK 组件与**虚构账户、示例额度**生成，不包含真实登录信息。菜单图展示下拉菜单组件，并非完整 GNOME 桌面截图。
 
-This development tree was recovered from the retained workspace and archived reverse diffs. Its Python runtime matches the archived wheel byte for byte.
+## 它能帮你做什么
 
-该开发目录由保留的工作区和归档补丁恢复；Python 运行文件与原 wheel 逐字节一致。
+| 使用场景 | Vibe Monitor 的作用 |
+| --- | --- |
+| 同时让几个 AI 处理不同项目 | 在顶栏汇总工作状态，并显示当前相关的 AI 名称。 |
+| 切到别的窗口，不想反复看终端 | 本轮结束、失败或需要操作时，通过桌面通知提醒。 |
+| 有多个 Codex 或 Gemini 账户 | 在下拉菜单查看额度，在设置里命名、隐藏和调整账户顺序。 |
+| 需要在手机上接收任务进展 | 可选接入企业微信或飞书 / Lark；摘要默认不发送。 |
+| 希望按项目区分通知 | 将项目或 Git worktree 的通知发往各自配置的飞书群。 |
 
-原应用版本日期 / Original application version date: 2026-12-09.
+**四种状态：** 🔵 就绪 · 🟢 工作中 · 🟡 等待你操作 · 🔴 失败。多个会话同时存在时，优先显示失败，其次是待处理、工作中、就绪。“本轮结束”表示一次回复结束，不代表整个项目已经完成。
 
-GitHub 归档日期 / GitHub archive date: 2026-12-09.
+监视器只观察权限请求、选择题和计划批准。你仍在原 AI 客户端操作；它不会代替你批准执行或选择答案。可选的飞书普通文字回复是单独功能，默认关闭。
 
-The original `.deb` and wheel are attached to this release. Use the latest release for current functionality.
+## 支持哪些工具
+
+| 工具 | 任务状态 / 通知 | 账户额度 |
+| --- | --- | --- |
+| Codex CLI / Desktop | 生命周期 Hook | 官方本机 `codex app-server` 查询 |
+| Claude Code | 原生 Hook | 未提供 |
+| Cursor Agent | 原生 Hook | 未提供 |
+| Hermes Agent | Observer Hook | 未提供 |
+| Devin Local / CLI | 原生 Hook | 未提供 |
+| Google Antigravity | 原生 Hook | 官方 `agy` CLI 的本地 `statusLine` 输出 |
+| DeepSeek Harness / DSH NEXT | 本地 Observer 接入 | 未提供 |
+
+接入范围、事件映射和所需设置见 [接入文档](docs/integrations.md)。不同客户端须支持文档中的对应机制；不将旧 Cascade、Devin 云端或未验证的客户端视为已支持。
+
+## 安装与开始使用
+
+产品目标是 **Ubuntu GNOME 桌面**。目前实机验证环境为 Ubuntu 26.04.1、GNOME 50.1、Wayland；Ubuntu 24.04 是兼容目标，当前发布不声称已完成该环境的实机验收。Windows 仅用于部分开发测试。
+
+1. 在 [Releases](https://github.com/z429565955/vibe-monitor/releases/latest) 下载 Debian 安装包。
+2. 在下载目录执行：
+
+   ```bash
+   sudo apt install ./vibe-monitor_0.38.0_all.deb
+   ```
+
+3. 从应用菜单启动 **Vibe Monitor**，然后打开顶栏图标 → **设置…**。
+4. 重启需要接入的 AI 客户端，使新增 Hook 生效。
+
+首次启动会检测受支持的本机工具，并增量补齐可接入的 Hook，保留已有配置。也可在 **设置 → 常规 → 故障排查** 中重新检测，或执行：
+
+```bash
+vibe-monitor integrations
+vibe-monitor integrations --install
+```
+
+如果看不到顶栏图标，请检查 GNOME 的 AppIndicator 扩展是否已启用。`.deb` 包会声明桌面运行依赖；wheel 适合 Python 开发使用，不替代 GNOME、GTK 和 systemd 安装配置。
+
+## 账户额度怎么用
+
+### Codex
+
+在 **设置 → 额度管理 → 添加账户…** 中完成官方浏览器登录。每个已登录账户显示一行，不设三个账户的上限。
+
+- 支持自定义名称、上移 / 下移、隐藏 / 恢复，以及删除 Vibe Monitor 中保存的该账户登录。
+- 启动时查询，随后每 **1 小时**更新；“立即刷新”也会刷新额度。
+- 摘要优先显示 5 小时剩余量；官方只返回其他周期时，按实际周期显示，不把周额度当作 5 小时额度。
+- 完整窗口、重置时间和更新时间放在详情及账户卡片中，时间统一为 UTC+8。
+
+需要已安装官方 Codex CLI。每个监控位置使用独立的官方登录目录，不会替换日常 Codex 客户端的登录。
+
+### Gemini / Antigravity
+
+重启官方 `agy` CLI 后，账户会随其 `statusLine` 输出自动出现在额度管理中。顶栏摘要显示 Gemini 的 **5 小时和每周**剩余量，其他模型窗口放在详情。
+
+- **名称与档位…**：自定义名称，并手动区分 Ultra 5x（$100 档）和 Ultra 20x（$200 档）。
+- **↑ 上移 / ↓ 下移**：即时保存顺序，同步顶栏；隐藏账户保留其排序位置。
+- **从顶栏隐藏 / 恢复显示**：管理页始终保留账户卡片。
+
+当前接收到的 Ultra 数据只有 `Google AI Ultra`，无法自动判定价格档位。手动标签依据 [Google 公布的档位](https://blog.google/products-and-platforms/products/google-one/google-ai-subscriptions/)，不代表工具读取了账单或实际付款金额。
+
+Antigravity 的“立即刷新”读取本地快照；在官方 `agy` 中运行 `/usage` 才会让该客户端查询最新服务端额度。超过 1 小时没有新输出、初始化中或字段缺失时，会明确显示未知 / 过期。只使用 App / IDE、未运行该 CLI 的额度采集尚未验证。
+
+额度功能不自动切换账户，不发起推理任务来探测余额，也不绕过服务方限制。
+
+## 通知和隐私
+
+桌面通知可直接使用。企业微信和飞书 / Lark 是可选功能，需要在设置中填写你自己的机器人配置。
+
+- 摘要发送默认关闭；开启后，通知可能包含助手输出。长飞书摘要可作为 HTML 附件发送。
+- 可配置项目群、各 AI 的通知机器人，以及项目 / worktree 的完成通知开关。
+- Codex 与 Claude 的普通飞书引用回复需要单独启用并设置操作人白名单。权限和选择仍在原客户端完成。
+
+详细设置见 [中文通知指南](docs/notifications.zh-CN.md) 和 [接入文档](docs/integrations.md)。
+
+配置默认位于 `~/.config/vibe-monitor/`，私有账户数据位于 `~/.local/state/vibe-monitor/`。账户目录使用 `0700`，敏感配置及显示偏好文件使用 `0600`。Codex 凭据由官方客户端维护；Antigravity 采集只保留身份、套餐、额度与接收时间，不复制其登录令牌。
+
+不要提交或分享自己的配置、Webhook、App Secret 或账户状态目录。Vibe Monitor 是独立项目，使用官方客户端提供的机制并不构成服务方对任何用法的授权。
+
+## 工作方式
+
+```mermaid
+flowchart LR
+    A[AI 客户端 Hooks] --> B[本机 Vibe Monitor 后台]
+    B --> C[Ubuntu 顶栏状态]
+    B --> D[桌面通知]
+    B --> E[可选：企业微信 / 飞书]
+    F[Codex 官方本机接口] --> G[账户额度视图]
+    H[Antigravity 本地 statusLine] --> G
+    G --> I[顶栏下拉菜单 / 设置卡片]
+    J[权限、选项、计划确认] --> K[用户在原 AI 客户端处理]
+```
+
+## 从源码运行与测试
+
+```bash
+sudo apt install $(grep -Ev '^(#|$)' packaging/ubuntu-packages.txt)
+python3 -m venv --system-site-packages .venv
+.venv/bin/pip install -e .
+PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v
+```
+
+在两个终端分别运行 `.venv/bin/vibe-monitor daemon` 和 `.venv/bin/vibe-monitor indicator`。不要与已安装的后台服务重复运行。
+
+构建 Debian 包需要 `packaging/ubuntu-build-packages.txt` 中的依赖，然后执行 `dpkg-buildpackage -us -uc -b`。当前 0.38.0 已有 432 项测试通过，并完成 Ubuntu 安装与顶栏运行验证。
+
+## 历史版本与许可证
+
+本仓库首次公开时，按原有归档导入了 **0.34.4–0.38.0 的 10 个版本**。它们是可核对发布包的历史快照，不是伪造的原始开发提交。较早 5 个版本的开发文件并不完整，详情见 [历史来源说明](docs/release-history.md)。
+
+项目代码采用 [MIT License](LICENSE)。内置 Lark Channel SDK 和 Protocol Buffers 的许可及声明见 [第三方目录](vendor/lark-channel-sdk/)。

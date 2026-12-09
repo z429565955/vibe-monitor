@@ -1,0 +1,146 @@
+# Vibe Monitor
+
+**AI coding-agent status, account quotas, and action-needed alerts in the Ubuntu top bar.**
+
+[中文](README.md) · [Releases](https://github.com/z429565955/vibe-monitor/releases) · [Changelog](CHANGELOG.md) · [Integration reference](docs/integrations.md)
+
+Vibe Monitor is for Ubuntu users who work with several AI coding tools, projects, or subscription accounts. It brings scattered terminal and editor activity into one place so you can see **which agents are working, which need your attention, which turns have finished, and how much account quota remains**.
+
+Current application version: **0.38.0**. The native interface is primarily in Chinese; both README files describe the same features.
+
+## A quick look
+
+### Top-bar dropdown: status and quota at a glance
+
+![Vibe Monitor dropdown example](docs/images/menu-demo.png)
+
+### Quota management: names, plans, balances, and account order
+
+![Vibe Monitor quota management example](docs/images/quota-demo.png)
+
+These images use real GTK components with **fictional accounts and sample balances**. They contain no real login information. The menu image shows the dropdown component, not a full GNOME desktop capture.
+
+## What it helps with
+
+| Situation | What Vibe Monitor does |
+| --- | --- |
+| Several agents are working on different projects | Combines their activity into a top-bar state and identifies the relevant agents. |
+| You are working in another window | Sends desktop alerts for turn completion, failures, or actions that need your attention. |
+| You use multiple Codex or Gemini accounts | Shows quotas in the dropdown, with naming, hiding, and ordering controls in settings. |
+| You want updates on your phone | Optionally sends notifications through WeCom or Feishu / Lark. Summaries are off by default. |
+| Notifications need to stay organized by project | Routes notifications to configured project or Git worktree groups in Feishu. |
+
+**Four states:** 🔵 Ready · 🟢 Working · 🟡 Needs your action · 🔴 Failed. When sessions overlap, failure takes priority over pending action, working, and ready. “Turn finished” means a response has ended, not that the entire project is complete.
+
+The monitor only observes permission requests, questions, and plan approvals. You handle them in the original AI client; Vibe Monitor does not approve execution or choose answers. Optional ordinary text replies through Feishu are a separate feature and are disabled by default.
+
+## Supported tools
+
+| Tool | Task status / notifications | Account quota |
+| --- | --- | --- |
+| Codex CLI / Desktop | Lifecycle hooks | Official local `codex app-server` queries |
+| Claude Code | Native hooks | Not provided |
+| Cursor Agent | Native hooks | Not provided |
+| Hermes Agent | Observer hooks | Not provided |
+| Devin Local / CLI | Native hooks | Not provided |
+| Google Antigravity | Native hooks | Local `statusLine` output from the official `agy` CLI |
+| DeepSeek Harness / DSH NEXT | Local observer integration | Not provided |
+
+See the [integration reference](docs/integrations.md) for event mappings and setup requirements. Each client must support its documented integration. Legacy Cascade, Devin cloud hooks, and unverified clients are not claimed as supported.
+
+## Install and get started
+
+The product targets **Ubuntu GNOME desktops**. The current release has been verified on Ubuntu 26.04.1, GNOME 50.1, and Wayland. Ubuntu 24.04 is a compatibility target, not a claimed completed desktop validation for this release. Windows is used only for some development tests.
+
+1. Download the Debian package from [Releases](https://github.com/z429565955/vibe-monitor/releases/latest).
+2. In the download directory, run:
+
+   ```bash
+   sudo apt install ./vibe-monitor_0.38.0_all.deb
+   ```
+
+3. Open **Vibe Monitor** from the application menu, then open the top-bar icon → **Settings / 设置…**.
+4. Restart the AI clients you want to monitor so newly added hooks take effect.
+
+On startup, Vibe Monitor detects supported local tools and incrementally adds missing integrations while preserving existing configuration. You can inspect them under **Settings → General → Troubleshooting / 设置 → 常规 → 故障排查**, or run:
+
+```bash
+vibe-monitor integrations
+vibe-monitor integrations --install
+```
+
+If the icon is missing, check that GNOME's AppIndicator extension is enabled. The `.deb` declares desktop runtime dependencies. The wheel is intended for Python development and does not replace GTK, GNOME, or systemd setup.
+
+## Account quotas
+
+### Codex
+
+Open **Settings → Quota management → Add account / 设置 → 额度管理 → 添加账户…** and complete the official browser login. Each logged-in account gets a row; there is no three-account limit.
+
+- Rename, move up/down, hide/restore, or remove an account's Vibe Monitor login.
+- Quotas refresh at startup and every **hour**. “Refresh now” updates them too.
+- The summary prefers the five-hour window. If the official response only contains another period, that actual period is shown; a weekly allowance is never relabeled as five-hour quota.
+- Details and account cards show all reported windows, reset times, and update times in UTC+8.
+
+The official Codex CLI must be installed. Each monitor slot uses a separate official login directory, leaving your normal Codex client's login in place.
+
+### Gemini / Antigravity
+
+After restarting the official `agy` CLI, accounts appear when its `statusLine` exports their quotas. The dropdown shows Gemini's **five-hour and weekly** balances; other model windows stay in details.
+
+- **Name and tier / 名称与档位…:** set a custom name and manually distinguish Ultra 5x ($100 tier) from Ultra 20x ($200 tier).
+- **Move up / down / ↑ 上移 / ↓ 下移:** save order immediately and update the top-bar menu. Hidden accounts keep their position.
+- **Hide / restore:** keep an account card in settings while hiding its menu row.
+
+The Ultra exports currently observed only identify `Google AI Ultra`, so the price tier cannot be detected automatically. Manual labels follow [Google's published tiers](https://blog.google/products-and-platforms/products/google-one/google-ai-subscriptions/); they do not represent a reading of your bill or actual payment.
+
+“Refresh now” reloads Antigravity's local snapshot. Run `/usage` inside the official `agy` client to have that client query current server-side quota. Missing data, initialization, or exports older than one hour are marked unknown or stale. Quota collection from App/IDE-only use without that CLI has not been verified.
+
+Quota monitoring does not rotate accounts, send inference requests to probe balances, or bypass provider limits.
+
+## Notifications and privacy
+
+Desktop notifications work locally. WeCom and Feishu / Lark are optional and require your own bot configuration in settings.
+
+- Assistant summaries are off by default. Enabling them may send assistant output; long Feishu summaries can be delivered as HTML attachments.
+- Configure project groups, per-agent notification bots, and project/worktree completion-notification switches.
+- Ordinary quoted replies for Codex and Claude require separate opt-in and an operator allowlist. Permissions and choices still remain in the original client.
+
+See the [integration reference](docs/integrations.md) and the [detailed Chinese notification guide](docs/notifications.zh-CN.md).
+
+Configuration defaults to `~/.config/vibe-monitor/`; private account state defaults to `~/.local/state/vibe-monitor/`. Account directories use `0700`; sensitive configuration and display preference files use `0600`. Codex credentials are maintained by its official client. Antigravity collection stores identity, plan, quota, and receipt time without copying its login tokens.
+
+Do not commit or share your configuration, webhooks, app secrets, or account-state directories. Vibe Monitor is an independent project; using official client mechanisms is not an endorsement or blanket authorization from service providers.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[AI client hooks] --> B[Local Vibe Monitor daemon]
+    B --> C[Ubuntu top-bar status]
+    B --> D[Desktop notifications]
+    B --> E[Optional WeCom / Feishu]
+    F[Official local Codex interface] --> G[Account quota view]
+    H[Antigravity local statusLine] --> G
+    G --> I[Dropdown menu / settings cards]
+    J[Permissions, questions, plan approvals] --> K[User acts in the original AI client]
+```
+
+## Run and test from source
+
+```bash
+sudo apt install $(grep -Ev '^(#|$)' packaging/ubuntu-packages.txt)
+python3 -m venv --system-site-packages .venv
+.venv/bin/pip install -e .
+PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v
+```
+
+Run `.venv/bin/vibe-monitor daemon` and `.venv/bin/vibe-monitor indicator` in separate terminals. Avoid running duplicate instances alongside the installed services.
+
+For a Debian build, install the dependencies listed in `packaging/ubuntu-build-packages.txt`, then run `dpkg-buildpackage -us -uc -b`. Version 0.38.0 has 432 passing tests and has been installed and checked on the Ubuntu desktop described above.
+
+## History and licenses
+
+The first public import includes **10 archived versions, 0.34.4–0.38.0**. These are release snapshots checked against their archived packages, not invented original development commits. The earliest five have incomplete development files; see [release provenance](docs/release-history.md).
+
+Project code uses the [MIT License](LICENSE). Licenses and notices for the bundled Lark Channel SDK and Protocol Buffers are under [vendor/lark-channel-sdk](vendor/lark-channel-sdk/).
