@@ -68,8 +68,8 @@ vibe-monitor hook antigravity --event Stop
 | `PreToolUse` for `ask_question` / `ask_permission` | Needs action in the original client |
 | Other `PreToolUse`, all `PostToolUse` | Working, including recoverable tool errors |
 | `Stop`, `fullyIdle=false` | Background work remains active |
-| `Stop`, `fullyIdle=true`, `terminationReason=model_stop` | Turn ended |
-| `Stop`, system error or `max_steps_exceeded` | Failed |
+| `Stop`, `fullyIdle=true`, `terminationReason=NO_TOOL_CALL` or legacy `model_stop` | Turn ended |
+| `Stop`, `ERROR`, `MAX_INVOCATIONS`, `MAX_FORCED_INVOCATIONS`, `MAX_TOKEN_BUDGET_EXCEEDED`, raw error or legacy error/step limit | Failed |
 | `Stop`, idle with another reason | Idle without a completion announcement |
 
 Missing or invalid `fullyIdle` cannot produce a successful completion.

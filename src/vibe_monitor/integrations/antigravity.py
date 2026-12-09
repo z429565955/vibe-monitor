@@ -41,12 +41,15 @@ def normalize(payload: Payload) -> list[AgentEvent]:
     elif hook == "Stop":
         reason = payload.get("terminationReason")
         error = payload.get("error")
-        if reason in ("error", "max_steps_exceeded") or (isinstance(error, str) and error.strip()):
+        if reason in ("ERROR", "MAX_INVOCATIONS", "MAX_FORCED_INVOCATIONS",
+                      "MAX_TOKEN_BUDGET_EXCEEDED", "error", "max_steps_exceeded") or (
+            isinstance(error, str) and error.strip()
+        ):
             kind, summary = EventType.RUN_FAILED, "Antigravity stopped with an error or step limit"
         elif payload.get("fullyIdle") is False:
             kind, summary = EventType.RUN_STARTED, "Antigravity background tasks are still running"
         elif payload.get("fullyIdle") is True:
-            if reason == "model_stop":
+            if reason in ("NO_TOOL_CALL", "model_stop"):
                 kind, summary = EventType.RUN_COMPLETED, "Antigravity turn ended"
             else:
                 kind, summary = EventType.SESSION_IDLE, "Antigravity stopped"

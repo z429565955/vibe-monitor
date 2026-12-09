@@ -4,6 +4,16 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.35.1 — 2026-12-01
+
+### 中文：Antigravity 本轮结束识别
+
+- 识别官方 Stop 原因，正确处理本轮结束和失败。
+
+### English: Recognize Antigravity turn completion
+
+- Recognize native Stop reasons for turn completion and failure.
+
 ## 0.35.0 — 2026-12-01
 
 ### 中文：DeepSeek Harness 接入

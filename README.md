@@ -1,22 +1,20 @@
-# Vibe Monitor 0.35.0
+# Vibe Monitor 0.35.1
 
 Ubuntu 顶栏的 AI 编程状态、通知和账户额度监控。
 
 AI coding-agent status, notifications, and account quotas in the Ubuntu top bar.
 
-[中文使用说明](https://github.com/z429565955/vibe-monitor/blob/main/README.md) · [English guide](https://github.com/z429565955/vibe-monitor/blob/main/README.en.md) · [This release](https://github.com/z429565955/vibe-monitor/releases/tag/v0.35.0) · [Changelog](CHANGELOG.md)
+[中文使用说明](https://github.com/z429565955/vibe-monitor/blob/main/README.md) · [English guide](https://github.com/z429565955/vibe-monitor/blob/main/README.en.md) · [This release](https://github.com/z429565955/vibe-monitor/releases/tag/v0.35.1) · [Changelog](CHANGELOG.md)
 
-## 0.35.0 — 2026-12-01
+## 0.35.1 — 2026-12-01
 
-### 中文：DeepSeek Harness 接入
+### 中文：Antigravity 本轮结束识别
 
-- 新增 DeepSeek Harness / DSH NEXT 的本地状态与待处理事件监控。
-- 向选定桌面配置增量接入 Observer。
+- 识别官方 Stop 原因，正确处理本轮结束和失败。
 
-### English: DeepSeek Harness integration
+### English: Recognize Antigravity turn completion
 
-- Observe local DeepSeek Harness / DSH NEXT turns and pending user actions.
-- Incrementally install the observer in the selected desktop profile.
+- Recognize native Stop reasons for turn completion and failure.
 
 
 ## Source provenance / 源码来源
