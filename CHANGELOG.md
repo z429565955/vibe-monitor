@@ -4,6 +4,18 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.38.0 — 2026-12-09
+
+### 中文：Gemini 账户排序
+
+- 新增“上移 / 下移”，保存后同步顶栏和设置卡片。
+- 保持各账户的额度、名称、档位及隐藏状态。
+
+### English: Gemini account ordering
+
+- Add move-up/down controls with persistent order shared by the menu and settings cards.
+- Preserve each account’s quotas, name, tier label, and hidden state.
+
 ## 0.37.0 — 2026-12-09
 
 ### 中文：Gemini 自定义名称与 Ultra 档位

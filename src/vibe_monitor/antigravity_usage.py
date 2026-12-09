@@ -66,6 +66,39 @@ def save_display_preferences(key: str, name: str, ultra_tier: str) -> tuple[str,
     return name, ultra_tier
 
 
+def _validated_account_order(value: object) -> tuple[str, ...]:
+    if (not isinstance(value, (list, tuple))
+            or any(not isinstance(key, str) or len(key) != 64
+                   or any(c not in "0123456789abcdef" for c in key) for key in value)
+            or len(set(value)) != len(value)):
+        raise UsageError("账户排序格式异常，请检查 display-order.json")
+    return tuple(value)
+
+
+def read_account_order() -> tuple[str, ...]:
+    path = account_root() / "display-order.json"
+    if path.parent.is_symlink() or path.is_symlink():
+        raise UsageError("账户排序不能使用符号链接")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return ()
+    except (ValueError, UnicodeError) as error:
+        raise UsageError("账户排序格式异常，请检查 display-order.json") from error
+    if not isinstance(value, dict) or "order" not in value:
+        raise UsageError("账户排序格式异常，请检查 display-order.json")
+    return _validated_account_order(value["order"])
+
+
+def save_account_order(keys: list[str]) -> None:
+    order = _validated_account_order(keys)
+    path = account_root() / "display-order.json"
+    prepare_directory(path.parent)
+    if path.is_symlink():
+        raise UsageError("账户排序不能使用符号链接")
+    _atomic_write_json(path, {"order": order}, mode=0o600)
+
+
 def _text(value: object, limit: int) -> str | None:
     if not isinstance(value, str) or not value.strip():
         return None

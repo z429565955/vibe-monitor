@@ -3,7 +3,8 @@
 from typing import Any
 
 from .antigravity_usage import (
-    account_root, read_accounts, read_display_preferences, save_display_preferences,
+    account_root, read_account_order, read_accounts, read_display_preferences,
+    save_account_order, save_display_preferences,
     status_line_problem, visibility_path,
 )
 from .codex_usage import QUOTA_TIMEZONE, UsageError, prepare_directory
@@ -19,6 +20,7 @@ class AntigravityUsageMenu:
         self._items: list[Any] = []
         self._accounts = []
         self._errors: list[str] = []
+        self._order_error: str | None = None
         self._hidden: set[str] = set()
         self._visibility_errors: dict[str, str] = {}
         self._display: dict[str, tuple[str, str]] = {}
@@ -157,14 +159,46 @@ class AntigravityUsageMenu:
             return
         self.refresh()
 
+    def _move(self, _button, key: str, step: int) -> None:
+        if self._closed or self._edit_dialog is not None or step not in (-1, 1):
+            return
+        self.refresh()
+        order = [account.key for account in self._accounts]
+        if self._errors or self._order_error or key not in order:
+            return
+        index = order.index(key)
+        target = index + step
+        if not 0 <= target < len(order):
+            return
+        order[index], order[target] = order[target], order[index]
+        try:
+            save_account_order(order)
+        except UsageError as error:
+            self._order_error = str(error)
+        except OSError:
+            self._order_error = "账户排序保存失败，请检查目录权限后重试"
+        else:
+            self._accounts[index], self._accounts[target] = self._accounts[target], self._accounts[index]
+        self._render()
+
     def refresh(self) -> bool:
         if self._closed:
             return False
+        order = [account.key for account in self._accounts]
         try:
             self._accounts, self._errors = read_accounts()
         except (OSError, UsageError):
             self._accounts = []
             self._errors = ["Antigravity 额度目录无法读取，请检查目录权限"]
+        try:
+            order = read_account_order()
+            self._order_error = None
+        except UsageError as error:
+            self._order_error = str(error)
+        except OSError:
+            self._order_error = "账户排序读取失败，请检查目录权限后重试"
+        positions = {key: index for index, key in enumerate(order)}
+        self._accounts.sort(key=lambda account: positions.get(account.key, len(positions)))
         self._hidden.clear()
         self._visibility_errors.clear()
         keys = {account.key for account in self._accounts}
@@ -192,6 +226,8 @@ class AntigravityUsageMenu:
         self._items = []
         for error in self._errors + ([self._watch_error] if self._watch_error else []):
             self._items.append(Gtk.MenuItem(label=error))
+        if self._order_error:
+            self._items.append(Gtk.MenuItem(label=self._order_error))
         if self._visibility_errors:
             self._items.append(Gtk.MenuItem(label="Antigravity 显示设置异常，请在额度管理中检查"))
         for account in self._accounts:
@@ -243,17 +279,26 @@ class AntigravityUsageMenu:
             child.destroy()
         for error in self._errors + ([self._watch_error] if self._watch_error else []):
             panel.pack_start(self._label(error), False, False, 0)
+        if self._order_error:
+            panel.pack_start(self._label(self._order_error), False, False, 0)
         if not self._accounts and not self._errors:
             message = status_line_problem() or "尚未收到 Antigravity 账户额度。重启 agy 并登录官方账户后会自动显示。"
             panel.pack_start(self._label(message), False, False, 8)
-        for account in self._accounts:
+        for index, account in enumerate(self._accounts):
             snapshot = account.snapshot
             card = style(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8), self._css, "quota-card", Gtk)
             panel.pack_start(card, False, False, 0)
             header = Gtk.Box(spacing=10)
             name = self._display.get(account.key, ("", ""))[0]
-            header.pack_start(self._label(name or self._identity(account), "quota-title"), True, True, 0)
-            header.pack_end(self._label(self._plan_label(account), "quota-plan"), False, False, 0)
+            title = self._label(name or self._identity(account), "quota-title")
+            title.set_max_width_chars(20)
+            header.pack_start(title, True, True, 0)
+            header.pack_start(self._label(self._plan_label(account), "quota-plan"), False, False, 0)
+            for step, text in ((-1, "↑ 上移"), (1, "↓ 下移")):
+                move = Gtk.Button(label=text)
+                move.set_sensitive(0 <= index + step < len(self._accounts))
+                move.connect("clicked", self._move, account.key, step)
+                header.pack_start(move, False, False, 0)
             card.pack_start(header, False, False, 0)
             if name:
                 card.pack_start(self._label(self._identity(account), "quota-caption"), False, False, 0)

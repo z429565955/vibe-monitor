@@ -10,7 +10,8 @@ from unittest.mock import Mock, patch
 
 from vibe_monitor.antigravity_usage import (
     account_key, account_root, collect_status_line, display_preferences_path, install_status_line, read_accounts,
-    read_display_preferences, save_display_preferences, status_line_problem, visibility_path,
+    read_account_order, read_display_preferences, save_account_order, save_display_preferences,
+    status_line_problem, visibility_path,
 )
 from vibe_monitor.antigravity_usage_menu import AntigravityUsageMenu
 from vibe_monitor.cli import main
@@ -314,3 +315,98 @@ class AntigravityDisplayTests(QuotaTestCase):
         file=Mock();file.get_basename.return_value='display-'+account_key('first@example.test')+'.json'
         menu._changed(None,file,None,None);menu._changed(None,file,None,None)
         menu.GLib.timeout_add.assert_called_once_with(250,menu._changed_refresh)
+
+
+class AntigravityOrderTests(QuotaTestCase):
+    def setUp(self):
+        super().setUp()
+        self.keys=[account_key(email) for email in ('first@example.test','second@example.test','third@example.test')]
+        for email,name,tier in (('first@example.test','主力','5x'),('second@example.test','工作','20x'),('third@example.test','备用','')):
+            collect_status_line(self.payload(email,plan_tier='Google AI Ultra'))
+            save_display_preferences(account_key(email),name,tier)
+        save_account_order(self.keys)
+
+    def test_buttons_move_cards_and_menu_and_persist_without_changing_account_data(self):
+        before={p.name:p.read_bytes() for p in account_root().glob('*.json') if p.name!='display-order.json'}
+        menu=AntigravityUsageMenu(Gtk,None);panel=menu.build_account_panel()
+        for _ in range(2):
+            card=next(card for card in panel.children if card.children[0].children[0].label=='备用')
+            button=next(w for w in card.children[0].children if w.label=='↑ 上移')
+            callback,args=button.signals['clicked'];callback(button,*args)
+        expected=[self.keys[2],self.keys[0],self.keys[1]]
+        self.assertEqual(expected,[account.key for account in menu._accounts])
+        self.assertEqual(['备用','主力','工作'],[card.children[0].children[0].label for card in panel.children])
+        self.assertEqual(['备用','主力','工作'],[item.label.split(' · ')[0] for item in menu._items if item.submenu])
+        self.assertEqual(tuple(expected),read_account_order())
+        self.assertEqual(expected,[account.key for account in AntigravityUsageMenu(Gtk,None)._accounts])
+        self.assertEqual(0o600,(account_root()/'display-order.json').stat().st_mode&0o777)
+        self.assertEqual(before,{p.name:p.read_bytes() for p in account_root().glob('*.json') if p.name!='display-order.json'})
+
+    def test_boundaries_single_account_and_open_editor_never_save_invalid_moves(self):
+        menu=AntigravityUsageMenu(Gtk,None);panel=menu.build_account_panel()
+        def enabled():
+            return [[w.sensitive for w in card.children[0].children if w.label in ('↑ 上移','↓ 下移')]
+                    for card in panel.children]
+        self.assertEqual([[False,True],[True,True],[True,False]],enabled())
+        with patch('vibe_monitor.antigravity_usage_menu.save_account_order') as save:
+            menu._move(None,self.keys[0],-1);menu._move(None,self.keys[2],1)
+            menu._move(None,account_key('missing@example.test'),1)
+            menu._edit_dialog=Mock();menu._move(None,self.keys[0],1);menu._edit_dialog=None
+            save.assert_not_called()
+        menu._move(None,self.keys[0],1)
+        self.assertEqual([self.keys[1],self.keys[0],self.keys[2]],[account.key for account in menu._accounts])
+        for key in self.keys[1:]: (account_root()/f'account-{key}.json').unlink()
+        menu.refresh();self.assertEqual([[False,False]],enabled())
+
+    def test_new_exports_and_hidden_accounts_keep_their_stable_order(self):
+        menu=AntigravityUsageMenu(Gtk,None)
+        menu._toggle_visibility(None,self.keys[1])
+        menu._move(None,self.keys[1],-1)
+        self.assertEqual(['主力','备用'],[item.label.split(' · ')[0] for item in menu._items if item.submenu])
+        menu._toggle_visibility(None,self.keys[1])
+        self.assertEqual(['工作','主力','备用'],[item.label.split(' · ')[0] for item in menu._items if item.submenu])
+        collect_status_line(self.payload('SECOND@example.test',plan_tier='Google AI Ultra'))
+        collect_status_line(self.payload('new@example.test'))
+        menu.refresh()
+        self.assertEqual([self.keys[1],self.keys[0],self.keys[2],account_key('new@example.test')],
+                         [account.key for account in menu._accounts])
+        file=Mock();file.get_basename.return_value='display-order.json'
+        menu.GLib=Mock();menu._changed(None,file,None,None)
+        menu.GLib.timeout_add.assert_called_once_with(250,menu._changed_refresh)
+
+    def test_save_failure_preserves_order_and_can_be_retried(self):
+        menu=AntigravityUsageMenu(Gtk,None);panel=menu.build_account_panel()
+        with patch('vibe_monitor.integration_setup.os.replace',side_effect=PermissionError('SECRET')):
+            menu._move(None,self.keys[1],-1)
+        self.assertEqual(self.keys,[account.key for account in menu._accounts])
+        self.assertEqual(tuple(self.keys),read_account_order())
+        self.assertIn('排序保存失败',panel.children[0].label)
+        self.assertNotIn('SECRET',menu._items[0].label)
+        self.assertFalse(list(account_root().glob('.display-order.json.*.tmp')))
+        menu._move(None,self.keys[1],-1)
+        self.assertEqual((self.keys[1],self.keys[0],self.keys[2]),read_account_order())
+        self.assertIsNone(menu._order_error)
+
+    def test_corrupt_order_keeps_last_known_order_and_cannot_overwrite_it(self):
+        menu=AntigravityUsageMenu(Gtk,None);menu.build_account_panel()
+        order_file=account_root()/'display-order.json'
+        for raw in ('{bad','[]','{"order":[true]}','{"order":[[1]]}','{"order":["SECRET"]}'):
+            order_file.write_text(raw);menu.refresh()
+            self.assertEqual(self.keys,[account.key for account in menu._accounts])
+            self.assertIn('排序格式异常',menu._items[0].label)
+            self.assertNotIn('SECRET',menu._items[0].label)
+            menu._move(None,self.keys[1],-1)
+            self.assertEqual(raw,order_file.read_text())
+        order_file.unlink();self.assertEqual((),read_account_order())
+        menu.refresh();self.assertIsNone(menu._order_error)
+
+    def test_order_rejects_invalid_keys_duplicates_and_symlinks(self):
+        path=account_root()/'display-order.json';before=path.read_bytes()
+        for keys in ([True],[1],[[1]],['../outside'],[self.keys[0]]*2):
+            with self.subTest(keys=keys),self.assertRaises(UsageError):save_account_order(keys)
+            self.assertEqual(before,path.read_bytes())
+        target=account_root()/f'account-{self.keys[0]}.json';snapshot=target.read_bytes()
+        path.unlink();path.symlink_to(target)
+        with self.assertRaises(UsageError):read_account_order()
+        with self.assertRaises(UsageError):save_account_order(self.keys)
+        self.assertEqual(snapshot,target.read_bytes())

@@ -128,6 +128,11 @@ Preferences are kept separately in private `display-<account-key>.json` files,
 survive incoming quota exports, and update both the menu and management card.
 The original official plan remains visible in account details. Manual Ultra
 labels are not applied if the official plan changes to another plan.
+Version 0.38.0 adds **↑ 上移 / ↓ 下移** to Gemini cards, matching Codex.
+The private `display-order.json` records stable account keys; the menu and cards
+share this order, while quota exports, names, tiers and hidden states stay intact.
+New accounts append after a saved order. Hidden accounts retain their position
+and remain movable in settings; unavailable boundary moves are disabled.
 CLI-closed refresh and App/IDE-only quota collection remain unsupported.
 
 This route does not extract OAuth tokens or call private service endpoints.
