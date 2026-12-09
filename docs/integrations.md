@@ -112,11 +112,10 @@ running official CLI refreshes its backend data.
 Codex and Antigravity both support hiding an account from the top-bar menu while
 keeping its management card and restore button. Preferences persist separately
 from credentials, names and ordering. Validation uses synthetic accounts only.
-Since 0.34.2, the main menu shows only five-hour remaining quotas. Antigravity
-uses separate Gemini and third-party rows below the account and plan; weekly
-quotas and timestamps remain in account details and the full management cards.
-Since 0.34.3, the Antigravity top-level title contains only the provider and plan;
-the masked account email is available in details and quota management.
+Since 0.36.2, each Antigravity account uses one summary row like Codex, containing
+the provider, plan and five-hour remaining quotas for Gemini and third-party
+models. Weekly quotas, timestamps and the masked account email remain in details
+and quota management. Missing or stale five-hour values remain explicitly unknown.
 CLI-closed refresh and App/IDE-only quota collection remain unsupported.
 
 This route does not extract OAuth tokens or call private service endpoints.

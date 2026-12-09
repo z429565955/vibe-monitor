@@ -34,6 +34,20 @@ class AntigravityUsageMenu:
         local, _, domain = account.snapshot.account.partition("@")
         return f"{local[:2]}***@{domain}"
 
+    @staticmethod
+    def _summary(account) -> str:
+        if account.warning():
+            return "5 小时额度未知"
+        quotas = []
+        for window in account.snapshot.windows:
+            if is_five_hour_label(window.label):
+                name = window.label.removesuffix("5 小时").removesuffix(" · ")
+                if name == "第三方模型":
+                    name = "第三方"
+                value = window.value_text.removesuffix(" 剩余")
+                quotas.append(f"{name} {value}".strip())
+        return "5 小时剩余：" + " / ".join(quotas) if quotas else "5 小时额度未知"
+
     def _lines(self, account) -> list[str]:
         warning = account.warning()
         lines = [warning] if warning else [window.line for window in account.snapshot.windows]
@@ -91,7 +105,7 @@ class AntigravityUsageMenu:
             snapshot = account.snapshot
             if self._items:
                 self._items.append(Gtk.SeparatorMenuItem())
-            item = Gtk.MenuItem(label=f"Antigravity · {snapshot.plan or '套餐未知'}")
+            item = Gtk.MenuItem(label=f"Antigravity · {snapshot.plan or '套餐未知'} · {self._summary(account)}")
             details = Gtk.Menu()
             details.append(Gtk.MenuItem(label=f"账户：{self._identity(account)}"))
             for line in self._lines(account):
@@ -101,11 +115,6 @@ class AntigravityUsageMenu:
             details.append(hide)
             item.set_submenu(details)
             self._items.append(item)
-            warning = account.warning()
-            rows = [warning] if warning else [f"{window.label}：{window.value_text}" for window in snapshot.windows
-                                               if is_five_hour_label(window.label)]
-            for row in rows or ["5 小时额度未知"]:
-                self._items.append(Gtk.MenuItem(label=row))
         if self._items:
             self._items.append(Gtk.SeparatorMenuItem())
         children = self.menu.get_children()

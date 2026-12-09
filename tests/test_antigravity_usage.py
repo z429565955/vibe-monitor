@@ -197,20 +197,20 @@ class QuotaVisibilityTests(QuotaTestCase):
         collect_status_line(self.payload(),now=self.now-timedelta(hours=2))
         menu=AntigravityUsageMenu(Gtk,None);panel=menu.build_account_panel()
         labels='\n'.join(item.label for item in menu.menu.get_children())
-        self.assertIn('当前额度未知',labels)
+        self.assertIn('5 小时额度未知',labels)
         self.assertNotIn('97.5%',labels)
+        self.assertTrue(any('超过 1 小时' in item.label for item in menu._items[0].submenu.get_children()))
         def descendants(node):
             yield node
             for child in getattr(node, 'children', []):yield from descendants(child)
         self.assertFalse(any(isinstance(node,Gtk.ProgressBar) for node in descendants(panel)))
 
-    def test_antigravity_top_menu_splits_account_and_quota_windows_into_rows(self):
+    def test_antigravity_top_menu_summarizes_account_and_quotas_in_one_row(self):
         collect_status_line(self.payload())
         menu=AntigravityUsageMenu(Gtk,None)
         items=menu.menu.get_children()
-        self.assertEqual('Antigravity · Pro',items[0].label)
-        self.assertEqual(['Gemini · 5 小时：25% 剩余',
-                          '第三方模型 · 5 小时：100% 剩余'],[item.label for item in items[1:-1]])
+        self.assertEqual('Antigravity · Pro · 5 小时剩余：Gemini 25% / 第三方 100%',items[0].label)
+        self.assertEqual([],items[1:-1])
         self.assertTrue(all(item.sensitive for item in items))
         self.assertIsNotNone(items[0].submenu)
         self.assertEqual('账户：fi***@example.test',items[0].submenu.get_children()[0].label)

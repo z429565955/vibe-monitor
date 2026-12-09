@@ -4,6 +4,18 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.36.2 — 2026-12-04
+
+### 中文：Antigravity 单行摘要
+
+- 将每个 Antigravity 账户的一级摘要合为单行。
+- 完整额度与过期说明保留在子菜单。
+
+### English: Single-row Antigravity summaries
+
+- Use one top-level summary row for each Antigravity account.
+- Keep complete quota details and stale-data explanations in the submenu.
+
 ## 0.36.1 — 2026-12-02
 
 ### 中文：补全 Antigravity 完成摘要
