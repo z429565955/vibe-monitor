@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import shlex
 
-from .codex_usage import QUOTA_TIMEZONE, UsageError, UsageSnapshot, UsageWindow, _number, prepare_directory
+from .codex_usage import QUOTA_TIMEZONE, UsageError, UsageSnapshot, UsageWindow, _number, _validated_name, prepare_directory
 from .integration_setup import _atomic_write_json, _exclusive_lock, _read_json_object
 from .paths import state_dir
 
@@ -21,10 +21,49 @@ def account_key(email: str) -> str:
     return hashlib.sha256(email.casefold().encode("utf-8")).hexdigest()
 
 
-def visibility_path(key: str) -> Path:
+def _preference_path(key: str, prefix: str) -> Path:
     if len(key) != 64 or any(c not in "0123456789abcdef" for c in key):
         raise ValueError("invalid Antigravity account key")
-    return account_root() / f"hidden-{key}.json"
+    return account_root() / f"{prefix}-{key}.json"
+
+
+def visibility_path(key: str) -> Path:
+    return _preference_path(key, "hidden")
+
+
+def display_preferences_path(key: str) -> Path:
+    return _preference_path(key, "display")
+
+
+def _display_preferences(name: object, ultra_tier: object) -> tuple[str, str]:
+    if not isinstance(name, str) or ultra_tier not in ("", "5x", "20x"):
+        raise UsageError("账户名称或 Ultra 档位格式异常")
+    return _validated_name(name), ultra_tier
+
+
+def read_display_preferences(key: str) -> tuple[str, str]:
+    path = display_preferences_path(key)
+    if path.parent.is_symlink() or path.is_symlink():
+        raise UsageError("账户显示设置不能使用符号链接")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return "", ""
+    except (ValueError, UnicodeError) as error:
+        raise UsageError("账户显示设置格式异常") from error
+    if not isinstance(value, dict) or "name" not in value or "ultra_tier" not in value:
+        raise UsageError("账户显示设置格式异常")
+    return _display_preferences(value["name"], value["ultra_tier"])
+
+
+def save_display_preferences(key: str, name: str, ultra_tier: str) -> tuple[str, str]:
+    name, ultra_tier = _display_preferences(name, ultra_tier)
+    path = display_preferences_path(key)
+    prepare_directory(path.parent)
+    if path.is_symlink():
+        raise UsageError("账户显示设置不能使用符号链接")
+    _atomic_write_json(path, {"name": name, "ultra_tier": ultra_tier}, mode=0o600)
+    return name, ultra_tier
 
 
 def _text(value: object, limit: int) -> str | None:

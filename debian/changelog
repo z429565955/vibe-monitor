@@ -1,3 +1,10 @@
+vibe-monitor (0.37.0) UNRELEASED; urgency=medium
+
+  * Add custom Gemini account names and explicit local Ultra 5x/20x labels.
+  * Keep display preferences separate from official quota exports and logins.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 09 Dec 2026 10:22:18 +0800
+
 vibe-monitor (0.36.3) UNRELEASED; urgency=medium
 
   * Show actual Codex quota periods when a five-hour window is not provided.

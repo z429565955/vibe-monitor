@@ -20,7 +20,7 @@ class PackagingStaticTests(unittest.TestCase):
         changelog = (ROOT / "debian" / "changelog").read_text(encoding="utf-8")
         manpage = (ROOT / "debian" / "vibe-monitor.1").read_text(encoding="utf-8")
 
-        self.assertEqual("0.36.3", version)
+        self.assertEqual("0.37.0", version)
         self.assertEqual(version, __version__)
         self.assertTrue(changelog.startswith(f"vibe-monitor ({version}) "))
         self.assertIn(f'"vibe-monitor {version}"', manpage.splitlines()[0])

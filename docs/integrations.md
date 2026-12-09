@@ -117,6 +117,17 @@ Since 0.36.3, each Antigravity account uses a concise summary such as
 plan name. Third-party model quotas, timestamps and the masked account email
 remain in details and quota management. Missing or stale Gemini windows remain
 explicitly unknown; another model's quota is never used in their place.
+Version 0.37.0 adds **名称与档位…** to each Gemini account card and submenu.
+Names follow the Codex limit of 32 printable characters; clearing restores the
+default title. Ultra accounts can be marked locally as **5x ($100 tier)** or
+**20x ($200 tier)**. Both current official exports only report `Google AI Ultra`,
+so neither price tier is inferred from quota percentages or account names.
+The [official Google announcement](https://blog.google/products-and-platforms/products/google-one/google-ai-subscriptions/)
+documents the two tiers; these are reference tiers, not a reading of the account's bill.
+Preferences are kept separately in private `display-<account-key>.json` files,
+survive incoming quota exports, and update both the menu and management card.
+The original official plan remains visible in account details. Manual Ultra
+labels are not applied if the official plan changes to another plan.
 CLI-closed refresh and App/IDE-only quota collection remain unsupported.
 
 This route does not extract OAuth tokens or call private service endpoints.

@@ -4,6 +4,18 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.37.0 — 2026-12-09
+
+### 中文：Gemini 自定义名称与 Ultra 档位
+
+- 支持 Gemini 自定义名称和 Ultra 5x / 20x 手动标注。
+- 本机显示偏好与官方额度导出及登录分开保存。
+
+### English: Gemini names and Ultra tier labels
+
+- Add custom Gemini account names and manual Ultra 5x / 20x labels.
+- Keep local display preferences separate from official quota exports and logins.
+
 ## 0.36.3 — 2026-12-04
 
 ### 中文：实际额度周期与简洁 Gemini 标题

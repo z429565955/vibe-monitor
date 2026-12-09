@@ -9,7 +9,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from vibe_monitor.antigravity_usage import (
-    account_key, account_root, collect_status_line, install_status_line, read_accounts, status_line_problem, visibility_path,
+    account_key, account_root, collect_status_line, display_preferences_path, install_status_line, read_accounts,
+    read_display_preferences, save_display_preferences, status_line_problem, visibility_path,
 )
 from vibe_monitor.antigravity_usage_menu import AntigravityUsageMenu
 from vibe_monitor.cli import main
@@ -216,3 +217,100 @@ class QuotaVisibilityTests(QuotaTestCase):
         self.assertEqual('账户：fi***@example.test',items[0].submenu.get_children()[0].label)
         self.assertTrue(any('每周' in item.label for item in items[0].submenu.get_children()))
         self.assertTrue(any('第三方模型' in item.label for item in items[0].submenu.get_children()))
+
+
+class AntigravityDisplayTests(QuotaTestCase):
+    def test_names_and_manual_tiers_are_independent_and_survive_quota_exports(self):
+        for email in ('first@example.test','second@example.test'):
+            collect_status_line(self.payload(email,plan_tier='Google AI Ultra'))
+        first,second=account_key('first@example.test'),account_key('second@example.test')
+        before={p.name:p.read_bytes() for p in account_root().glob('account-*.json')}
+        save_hidden(visibility_path(first),True)
+        self.assertEqual(('主力','5x'),save_display_preferences(first,' 主力 ','5x'))
+        save_display_preferences(second,'工作','20x')
+        self.assertEqual(before,{p.name:p.read_bytes() for p in account_root().glob('account-*.json')})
+        self.assertEqual(0o600,display_preferences_path(first).stat().st_mode&0o777)
+        self.assertTrue(read_hidden(visibility_path(first)))
+        collect_status_line(self.payload('FIRST@example.test',plan_tier='Google AI Ultra',quota={
+            'gemini-5h':{'remaining_fraction':.1}}))
+        menu=AntigravityUsageMenu(Gtk,None);panel=menu.build_account_panel()
+        accounts={account.key:account for account in menu._accounts}
+        self.assertEqual('主力 · Ultra 5x（$100）',menu._title(accounts[first]))
+        self.assertEqual('工作 · Ultra 20x（$200）',menu._title(accounts[second]))
+        self.assertEqual(2,len(panel.get_children()))
+        self.assertFalse(any('主力' in item.label for item in menu.menu.get_children()))
+        menu._toggle_visibility(None,first)
+        self.assertTrue(any('主力 · Ultra 5x（$100）' in item.label for item in menu.menu.get_children()))
+        self.assertEqual(('工作','20x'),read_display_preferences(second))
+        save_display_preferences(first,'   ','')
+        menu.refresh()
+        self.assertEqual('Gemini Ultra',menu._title(accounts[first]))
+
+    def test_invalid_display_preferences_preserve_existing_file_and_reject_symlinks(self):
+        key=account_key('first@example.test')
+        self.assertEqual(('',''),read_display_preferences(key))
+        self.assertFalse(account_root().exists())
+        save_display_preferences(key,'原名称','5x');before=display_preferences_path(key).read_bytes()
+        for name,tier in (('字'*33,'5x'),('a\nb',''),('a\u202eb',''),(123,'5x'),('name','200'),('name',None)):
+            with self.subTest(name=name,tier=tier),self.assertRaises(UsageError):
+                save_display_preferences(key,name,tier)
+            self.assertEqual(before,display_preferences_path(key).read_bytes())
+        display_preferences_path(key).unlink()
+        target=self.root/'untouched';target.write_text('private target')
+        display_preferences_path(key).symlink_to(target)
+        with self.assertRaises(UsageError):save_display_preferences(key,'new','20x')
+        with self.assertRaises(UsageError):read_display_preferences(key)
+        self.assertEqual('private target',target.read_text())
+        with self.assertRaises(ValueError):save_display_preferences('../outside','new','20x')
+
+    def test_tier_is_not_inferred_from_name_or_quota_and_does_not_override_non_ultra(self):
+        collect_status_line(self.payload(plan_tier='Google AI Ultra'))
+        key=account_key('first@example.test');save_display_preferences(key,'Ultra $200','')
+        menu=AntigravityUsageMenu(Gtk,None)
+        self.assertEqual('Ultra',menu._plan_label(menu._accounts[0]))
+        self.assertTrue(any('未标注' in line for line in menu._lines(menu._accounts[0])))
+        save_display_preferences(key,'主力','20x')
+        collect_status_line(self.payload(plan_tier='Pro'))
+        menu.refresh()
+        self.assertEqual('Pro',menu._plan_label(menu._accounts[0]))
+        self.assertNotIn('$200',menu._items[0].label)
+
+    def test_corrupt_preferences_are_visible_and_can_be_saved_again(self):
+        collect_status_line(self.payload(plan_tier='Google AI Ultra'))
+        key=account_key('first@example.test');save_display_preferences(key,'主力','5x')
+        menu=AntigravityUsageMenu(Gtk,None)
+        display_preferences_path(key).write_text('{bad')
+        menu.refresh()
+        self.assertIn(key,menu._display_errors)
+        self.assertIn('主力',menu._items[0].label)
+        self.assertTrue(any('读取失败' in line for line in menu._lines(menu._accounts[0])))
+        save_display_preferences(key,'恢复','20x');menu.refresh()
+        self.assertFalse(menu._display_errors)
+        self.assertIn('恢复 · Ultra 20x（$200）',menu._items[0].label)
+
+    def test_edit_dialog_saves_or_cancels_and_reports_save_failure(self):
+        collect_status_line(self.payload(plan_tier='Google AI Ultra'))
+        key=account_key('first@example.test');menu=AntigravityUsageMenu(Gtk,None)
+        entry=Mock();entry.get_text.return_value='工作';choice=Mock();choice.get_active_id.return_value='20x'
+        with patch.object(Gtk,'Entry',return_value=entry,create=True),patch.object(Gtk,'ComboBoxText',return_value=choice,create=True):
+            menu._edit_account(None,key);dialog=menu._edit_dialog
+            dialog.response(Gtk.ResponseType.CANCEL)
+            self.assertIsNone(menu._edit_dialog);self.assertEqual(('',''),read_display_preferences(key))
+            menu._edit_account(None,key);dialog=menu._edit_dialog
+            menu._edit_account(None,key);self.assertIs(dialog,menu._edit_dialog)
+            with patch('vibe_monitor.antigravity_usage_menu.save_display_preferences',side_effect=OSError('SECRET')):
+                dialog.response(Gtk.ResponseType.OK)
+            self.assertIs(dialog,menu._edit_dialog)
+            self.assertIn('保存失败',dialog.content.children[-1].label)
+            self.assertNotIn('SECRET',dialog.content.children[-1].label)
+            dialog.response(Gtk.ResponseType.OK)
+            self.assertIsNone(menu._edit_dialog)
+            self.assertEqual(('工作','20x'),read_display_preferences(key))
+            self.assertIn('工作 · Ultra 20x（$200）',menu._items[0].label)
+            menu._edit_account(None,key);menu.close();self.assertIsNone(menu._edit_dialog)
+
+    def test_display_preference_changes_use_the_existing_file_watch(self):
+        menu=AntigravityUsageMenu(Gtk,Mock());menu.GLib.timeout_add.return_value=17
+        file=Mock();file.get_basename.return_value='display-'+account_key('first@example.test')+'.json'
+        menu._changed(None,file,None,None);menu._changed(None,file,None,None)
+        menu.GLib.timeout_add.assert_called_once_with(250,menu._changed_refresh)

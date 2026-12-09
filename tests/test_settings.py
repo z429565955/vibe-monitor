@@ -28,7 +28,7 @@ from vibe_monitor.settings import (
 
 class SettingsTests(unittest.TestCase):
     def test_settings_show_application_version(self) -> None:
-        self.assertEqual("当前版本：0.36.3", settings_version_text())
+        self.assertEqual("当前版本：0.37.0", settings_version_text())
 
     def test_status_demo_override_is_private_transient_and_clearable(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
