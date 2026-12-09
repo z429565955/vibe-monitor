@@ -10,6 +10,20 @@ Vibe Monitor 适合同时使用多个 AI 编程工具、多个项目或多个订
 
 ## 看起来是什么样
 
+### Ubuntu 顶栏：单个 AI 工作中
+
+![Ubuntu 顶栏中 Codex 工作状态的示意图](docs/images/ubuntu-topbar-single.png)
+
+Vibe Monitor 位于顶栏右侧：图标颜色表示状态，旁边显示对应的 AI 名称。这里的绿色播放图标表示 Codex 正在工作，无需展开菜单即可看到。
+
+### 两个不同 AI 同时工作
+
+![Ubuntu 顶栏中 Codex 与 Antigravity 同时工作的示意图](docs/images/ubuntu-topbar-multi.png)
+
+当 Codex 和 Antigravity 都在工作时，共用一个绿色状态图标，旁边显示 `Codex + Antigravity`。
+
+这两张顶栏图是 **AI 生成的示意图**，时钟和任务状态均为示例，不包含真实桌面或私人账户数据；实际外观会随 GNOME 主题和缩放设置变化。
+
 ### 顶栏下拉菜单：先看状态，再看额度
 
 ![Vibe Monitor 顶栏下拉菜单示例](docs/images/menu-demo.png)
@@ -18,7 +32,7 @@ Vibe Monitor 适合同时使用多个 AI 编程工具、多个项目或多个订
 
 ![Vibe Monitor 额度管理示例](docs/images/quota-demo.png)
 
-以上图片使用真实 GTK 组件与**虚构账户、示例额度**生成，不包含真实登录信息。菜单图展示下拉菜单组件，并非完整 GNOME 桌面截图。
+下拉菜单和额度管理这两张图使用真实 GTK 组件与**虚构账户、示例额度**生成，不包含真实登录信息。菜单图展示下拉菜单组件，并非完整 GNOME 桌面截图。
 
 ## 它能帮你做什么
 

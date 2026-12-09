@@ -4,6 +4,14 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 2026-12-09 — Ubuntu 顶栏示意图 / Ubuntu top-bar illustrations
+
+- 在中英文介绍中加入单个 AI 工作及 Codex + Antigravity 同时工作的顶栏示意图。
+- 图片独立生成并明确标注为示意，不使用私人桌面截图；未修改运行代码。
+
+- Add single-agent and simultaneous Codex + Antigravity top-bar illustrations to both language guides.
+- Clearly label the independently generated illustrations; no private desktop screenshots or runtime changes are included.
+
 ## 2026-12-09 — 首次 GitHub 发布 / First GitHub publication
 
 - 新增中文与英文使用说明、原生组件示例图、架构图和历史来源说明。

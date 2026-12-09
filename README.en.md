@@ -10,6 +10,20 @@ Current application version: **0.38.0**. The native interface is primarily in Ch
 
 ## A quick look
 
+### Ubuntu top bar: one agent working
+
+![Illustration of Codex working in the Ubuntu top bar](docs/images/ubuntu-topbar-single.png)
+
+Vibe Monitor sits on the right of the top bar. Its icon color represents the current state, and the adjacent label identifies the relevant AI tool. The green play icon here means Codex is working, visible without opening the menu.
+
+### Two different agents working together
+
+![Illustration of Codex and Antigravity working together in the Ubuntu top bar](docs/images/ubuntu-topbar-multi.png)
+
+When Codex and Antigravity are both working, one shared green status icon appears alongside `Codex + Antigravity`.
+
+These two top-bar images are **AI-generated illustrations** with a fictional clock and sample task states. They contain no real desktop or private account data. Actual appearance varies with GNOME themes and display scaling.
+
 ### Top-bar dropdown: status and quota at a glance
 
 ![Vibe Monitor dropdown example](docs/images/menu-demo.png)
@@ -18,7 +32,7 @@ Current application version: **0.38.0**. The native interface is primarily in Ch
 
 ![Vibe Monitor quota management example](docs/images/quota-demo.png)
 
-These images use real GTK components with **fictional accounts and sample balances**. They contain no real login information. The menu image shows the dropdown component, not a full GNOME desktop capture.
+The dropdown and quota-management images use real GTK components with **fictional accounts and sample balances**. They contain no real login information. The menu image shows the dropdown component, not a full GNOME desktop capture.
 
 ## What it helps with
 
