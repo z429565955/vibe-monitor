@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vibe-monitor"
-version = "0.36.2"
+version = "0.36.3"
 description = "A local status monitor for AI coding agents on Ubuntu"
 readme = "README.md"
 requires-python = ">=3.11"

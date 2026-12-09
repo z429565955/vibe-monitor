@@ -190,14 +190,14 @@ class QuotaVisibilityTests(QuotaTestCase):
         for action in (lambda:codex._toggle_visibility(None,1),lambda:codex._toggle_visibility(None,1)):
             action();anti.refresh();children=parent.get_children()
             self.assertIs(children[-1],refresh)
-            ai=next(i for i in children if i.label.startswith('Antigravity ·'))
+            ai=next(i for i in children if i.label.startswith('Gemini '))
             if 1 not in codex._hidden:self.assertLess(children.index(codex._items[0]),children.index(ai))
 
     def test_stale_values_do_not_render_current_percentage_bars(self):
         collect_status_line(self.payload(),now=self.now-timedelta(hours=2))
         menu=AntigravityUsageMenu(Gtk,None);panel=menu.build_account_panel()
         labels='\n'.join(item.label for item in menu.menu.get_children())
-        self.assertIn('5 小时额度未知',labels)
+        self.assertIn('Gemini Pro · 5小时 未知 · 1周 未知',labels)
         self.assertNotIn('97.5%',labels)
         self.assertTrue(any('超过 1 小时' in item.label for item in menu._items[0].submenu.get_children()))
         def descendants(node):
@@ -206,12 +206,13 @@ class QuotaVisibilityTests(QuotaTestCase):
         self.assertFalse(any(isinstance(node,Gtk.ProgressBar) for node in descendants(panel)))
 
     def test_antigravity_top_menu_summarizes_account_and_quotas_in_one_row(self):
-        collect_status_line(self.payload())
+        collect_status_line(self.payload(plan_tier='Google AI Ultra'))
         menu=AntigravityUsageMenu(Gtk,None)
         items=menu.menu.get_children()
-        self.assertEqual('Antigravity · Pro · 5 小时剩余：Gemini 25% / 第三方 100%',items[0].label)
+        self.assertEqual('Gemini Ultra · 5小时 25% · 1周 97.5%',items[0].label)
         self.assertEqual([],items[1:-1])
         self.assertTrue(all(item.sensitive for item in items))
         self.assertIsNotNone(items[0].submenu)
         self.assertEqual('账户：fi***@example.test',items[0].submenu.get_children()[0].label)
         self.assertTrue(any('每周' in item.label for item in items[0].submenu.get_children()))
+        self.assertTrue(any('第三方模型' in item.label for item in items[0].submenu.get_children()))

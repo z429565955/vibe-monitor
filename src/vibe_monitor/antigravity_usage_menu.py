@@ -5,7 +5,7 @@ from typing import Any
 from .antigravity_usage import account_root, read_accounts, status_line_problem, visibility_path
 from .codex_usage import QUOTA_TIMEZONE, UsageError, prepare_directory
 from .quota_preferences import read_hidden, save_hidden
-from .quota_widgets import _PANEL_CSS, add_windows, is_five_hour_label, label, style
+from .quota_widgets import _PANEL_CSS, add_windows, label, style
 
 
 class AntigravityUsageMenu:
@@ -36,17 +36,15 @@ class AntigravityUsageMenu:
 
     @staticmethod
     def _summary(account) -> str:
-        if account.warning():
-            return "5 小时额度未知"
+        windows = {} if account.warning() else {window.label: window for window in account.snapshot.windows}
         quotas = []
-        for window in account.snapshot.windows:
-            if is_five_hour_label(window.label):
-                name = window.label.removesuffix("5 小时").removesuffix(" · ")
-                if name == "第三方模型":
-                    name = "第三方"
-                value = window.value_text.removesuffix(" 剩余")
-                quotas.append(f"{name} {value}".strip())
-        return "5 小时剩余：" + " / ".join(quotas) if quotas else "5 小时额度未知"
+        for name, period in (("Gemini · 5 小时", "5小时"), ("Gemini · 每周", "1周")):
+            window = windows.get(name)
+            value = window.value_text.removesuffix(" 剩余") if window else "未知"
+            if value == "额度未知":
+                value = "未知"
+            quotas.append(f"{period} {value}")
+        return " · ".join(quotas)
 
     def _lines(self, account) -> list[str]:
         warning = account.warning()
@@ -105,7 +103,8 @@ class AntigravityUsageMenu:
             snapshot = account.snapshot
             if self._items:
                 self._items.append(Gtk.SeparatorMenuItem())
-            item = Gtk.MenuItem(label=f"Antigravity · {snapshot.plan or '套餐未知'} · {self._summary(account)}")
+            plan = (snapshot.plan or "套餐未知").removeprefix("Google AI ")
+            item = Gtk.MenuItem(label=f"Gemini {plan} · {self._summary(account)}")
             details = Gtk.Menu()
             details.append(Gtk.MenuItem(label=f"账户：{self._identity(account)}"))
             for line in self._lines(account):

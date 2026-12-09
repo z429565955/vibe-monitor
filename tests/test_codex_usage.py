@@ -648,13 +648,13 @@ class QuotaMenuTests(unittest.TestCase):
         self.assertEqual("账户 1 · 套餐未知 · 5 小时剩余 28% / Extra · 5 小时剩余 87.5%", item.label)
         self.assertTrue(set(lines).issubset({child.label for child in item.submenu.get_children()}))
 
-    def test_unknown_restricted_and_busy_states_never_show_available_quota(self):
+    def test_summary_uses_available_windows_and_preserves_unknown_restricted_and_busy_states(self):
         menu = CodexUsageMenu(Gtk, None)
         for result, expected in (
-            ({}, "5 小时额度未知"),
-            ({"rateLimits": {"primary": {**WEEK, "usedPercent": None}}}, "5 小时额度未知"),
-            ({"rateLimits": {"primary": WEEK}}, "5 小时额度未知"),
-            ({"rateLimits": {"primary": {"usedPercent": 2, "windowDurationMins": 900}}}, "5 小时额度未知"),
+            ({}, "额度未知"),
+            ({"rateLimits": {"primary": {**WEEK, "usedPercent": None}}}, "每周额度未知"),
+            ({"rateLimits": {"primary": WEEK}}, "每周剩余 98%"),
+            ({"rateLimits": {"primary": {"usedPercent": 2, "windowDurationMins": 900}}}, "15 小时剩余 98%"),
             ({"ordinaryUsageAllowed": False, "rateLimits": {"primary": WEEK}}, "套餐额度当前不可用"),
         ):
             with self.subTest(result=result):

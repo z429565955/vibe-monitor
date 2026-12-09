@@ -184,15 +184,16 @@ class CodexUsageMenu:
             return "等待更新…"
         if "官方当前不允许使用套餐内额度" in snapshot.lines:
             return "套餐额度当前不可用"
+        available = [line for line in snapshot.lines if "：剩余" in line]
+        five_hour = [line for line in available if is_five_hour_label(line.split("：", 1)[0])]
         quotas = []
-        for line in snapshot.lines:
-            if "：剩余" in line and is_five_hour_label(line.split("：", 1)[0]):
-                # Keep each five-hour bucket; omit its reset-time suffix.
-                quota, separator, _reset = line.rpartition(" · ")
-                quota = quota if separator else line
-                quotas.append(quota.replace("：剩余额度未知", "额度未知")
-                              .replace("：剩余 ", "剩余 "))
-        summary = " / ".join(quotas) or "5 小时额度未知"
+        for line in five_hour or available:
+            # Preserve the actual window when no five-hour quota is provided.
+            quota, separator, _reset = line.rpartition(" · ")
+            quota = quota if separator else line
+            quotas.append(quota.replace("：剩余额度未知", "额度未知")
+                          .replace("：剩余 ", "剩余 "))
+        summary = " / ".join(quotas) or "额度未知"
         if snapshot.account_id and sum(
             other.account_id == snapshot.account_id for other in self._snapshots.values()
         ) > 1:

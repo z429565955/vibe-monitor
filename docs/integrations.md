@@ -112,10 +112,11 @@ running official CLI refreshes its backend data.
 Codex and Antigravity both support hiding an account from the top-bar menu while
 keeping its management card and restore button. Preferences persist separately
 from credentials, names and ordering. Validation uses synthetic accounts only.
-Since 0.36.2, each Antigravity account uses one summary row like Codex, containing
-the provider, plan and five-hour remaining quotas for Gemini and third-party
-models. Weekly quotas, timestamps and the masked account email remain in details
-and quota management. Missing or stale five-hour values remain explicitly unknown.
+Since 0.36.3, each Antigravity account uses a concise summary such as
+`Gemini Ultra · 5小时 90% · 1周 80%`. The `Google AI` prefix is omitted from the
+plan name. Third-party model quotas, timestamps and the masked account email
+remain in details and quota management. Missing or stale Gemini windows remain
+explicitly unknown; another model's quota is never used in their place.
 CLI-closed refresh and App/IDE-only quota collection remain unsupported.
 
 This route does not extract OAuth tokens or call private service endpoints.
@@ -394,7 +395,7 @@ preserved during this upgrade.
 ### Codex CLI
 
 The top-bar dropdown displays each account's name, official plan (such as Pro / Plus), and five-hour remaining quota directly
-in its main menu. Account details retain normal menu contrast. Submenus contain weekly quotas, reset/update times, masked identity, rename,
+in its main menu. If the official response has no five-hour window, it displays the available windows with their actual periods, such as weekly, instead of an unknown five-hour balance. Account details retain normal menu contrast. Submenus contain weekly quotas, reset/update times, masked identity, rename,
 and login actions; **设置… → 额度管理**, a separate tab beside **常规**, contains live account cards with numeric remaining bars, reset/update times, rename/login actions, refresh and
 add-account buttons, which take effect immediately without saving notification settings.
 There is no separate quota window. Only official login stores appear; empty/name-only

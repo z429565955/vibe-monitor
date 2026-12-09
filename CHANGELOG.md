@@ -4,6 +4,18 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.36.3 — 2026-12-04
+
+### 中文：实际额度周期与简洁 Gemini 标题
+
+- Codex 没有 5 小时窗口时，按官方实际返回的周期显示。
+- Gemini 一级摘要显示套餐、5 小时和每周剩余额度。
+
+### English: Actual quota periods and concise Gemini titles
+
+- Show the actual reported Codex period when no five-hour window is available.
+- Show the Gemini plan plus five-hour and weekly remaining quotas in a concise summary.
+
 ## 0.36.2 — 2026-12-04
 
 ### 中文：Antigravity 单行摘要
