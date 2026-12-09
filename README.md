@@ -1,20 +1,22 @@
-# Vibe Monitor 0.34.4
+# Vibe Monitor 0.35.0
 
 Ubuntu 顶栏的 AI 编程状态、通知和账户额度监控。
 
 AI coding-agent status, notifications, and account quotas in the Ubuntu top bar.
 
-[中文使用说明](https://github.com/z429565955/vibe-monitor/blob/main/README.md) · [English guide](https://github.com/z429565955/vibe-monitor/blob/main/README.en.md) · [This release](https://github.com/z429565955/vibe-monitor/releases/tag/v0.34.4) · [Changelog](CHANGELOG.md)
+[中文使用说明](https://github.com/z429565955/vibe-monitor/blob/main/README.md) · [English guide](https://github.com/z429565955/vibe-monitor/blob/main/README.en.md) · [This release](https://github.com/z429565955/vibe-monitor/releases/tag/v0.35.0) · [Changelog](CHANGELOG.md)
 
-## 0.34.4 — 2026-11-25
+## 0.35.0 — 2026-12-01
 
-### 中文：Antigravity 额度左对齐
+### 中文：DeepSeek Harness 接入
 
-- 将 Antigravity 的 5 小时额度文字与其他菜单项左对齐。
+- 新增 DeepSeek Harness / DSH NEXT 的本地状态与待处理事件监控。
+- 向选定桌面配置增量接入 Observer。
 
-### English: Align Antigravity quota labels
+### English: DeepSeek Harness integration
 
-- Left-align Antigravity five-hour quota rows with other menu labels.
+- Observe local DeepSeek Harness / DSH NEXT turns and pending user actions.
+- Incrementally install the observer in the selected desktop profile.
 
 
 ## Source provenance / 源码来源
@@ -23,7 +25,7 @@ Runtime Python source was recovered byte for byte from the archived wheel. Confi
 
 Python 运行源码由原 wheel 逐字节恢复；配置、服务文件、接入文档和 Debian changelog 来自原 Debian 包。pyproject.toml 根据 wheel 元数据重建，原始测试及完整 Debian 构建源文件缺失。这是发布快照，不是完整的原开发目录。
 
-原应用版本日期 / Original application version date: 2026-11-25.
+原应用版本日期 / Original application version date: 2026-12-01.
 
 GitHub 归档日期 / GitHub archive date: 2026-12-09.
 

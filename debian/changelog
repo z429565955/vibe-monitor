@@ -1,3 +1,10 @@
+vibe-monitor (0.35.0) UNRELEASED; urgency=medium
+
+  * Observe DeepSeek Harness (DSH NEXT) turns and pending user actions.
+  * Merge the local Cordis observer into the selected desktop profile.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 01 Dec 2026 09:00:00 +0800
+
 vibe-monitor (0.34.4) UNRELEASED; urgency=medium
 
   * Left-align Antigravity five-hour quota rows with the other menu labels.

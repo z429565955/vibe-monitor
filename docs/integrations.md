@@ -22,6 +22,26 @@ Answer in the original AI client. There is no phone takeover mode, decision
 callback to an AI, or 600-second phone wait. Ordinary quoted follow-ups remain.
 Old decision cards can only be replaced by a retirement notice when clicked.
 
+## DeepSeek Harness / DSH NEXT Desktop (0.35.0)
+
+The installed DSH NEXT 2.0.24 desktop host exposes Cordis lifecycle events.
+During automatic setup, Vibe Monitor adds one observer to the selected
+`profiles/desktop/cordis.patch.yml` and places its standalone ES module beside
+that file. The default home is `~/.dsh`. Open DSH NEXT once to create a desktop
+profile. Run `vibe-monitor integrations --install`, then reopen DSH NEXT.
+The troubleshooting panel and `vibe-monitor integrations` show configuration
+status. To suspend observation, set `disabled: true` on the
+`vibe-monitor-observer` entry and reopen the application.
+
+The observer consumes new `session/event` records and agent lifecycle events.
+It sends session ID, workspace path, status and a deduplication ID to the local
+`vibe-monitor emit` command. A completed turn, a cancelled or blocked turn,
+and an error or token limit map to completion, idle and failure respectively.
+Approval requests and active `ask_user_question` calls raise attention. When
+all pending calls resolve the session resumes working. Subagent turns are
+excluded. Only status information enters notifications. Choices and approvals
+remain in DSH NEXT. This integration targets the desktop profile.
+
 ## Google Antigravity (0.33.0)
 
 Antigravity provides [official lifecycle Hooks](https://antigravity.google/docs/hooks)

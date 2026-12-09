@@ -59,7 +59,7 @@ claude_reply_operator_open_ids = []
 # chat_id = "oc_REPLACE_ME"
 
 # Optional AI-specific notification identities; secrets stay in user config.
-# Repeat for codex, claude, cursor, devin, hermes, or antigravity.
+# Repeat for codex, claude, cursor, devin, hermes, antigravity, or deepseek.
 # [[notifications.feishu.bots]]
 # provider = "codex"
 # app_id = "cli_REPLACE_ME"

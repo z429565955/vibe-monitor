@@ -748,14 +748,15 @@ class SettingsWindow:
             "为项目群选择不同发送者；未填写的 AI 使用默认机器人。"
             "待处理通知进入对应项目群，选择和审批请在原 AI 客户端完成。"
             "Devin、Cursor 和 Hermes 只发送状态、完成通知与摘要；文字互动仅支持 Codex 和 Claude。"
-            "Antigravity 仅发送状态与回合结束通知。"
+            "Antigravity 和 DeepSeek Harness 提供状态、待处理和回合结束通知。"
         ), 0, row, 2, 1)
         row += 1
         configured = {bot.provider: bot for bot in config.bots}
         self._feishu_bot_entries: dict[str, tuple[Any, Any]] = {}
         for provider in FEISHU_BOT_PROVIDERS:
             bot = configured.get(provider)
-            row = self._section(grid, row + 1, provider.capitalize())
+            label = "DeepSeek Harness" if provider == "deepseek" else provider.capitalize()
+            row = self._section(grid, row + 1, label)
             app_id = self._entry(bot.app_id if bot else None)
             app_id.set_placeholder_text("cli_xxx")
             secret = self._entry(bot.app_secret if bot else None, secret=True)

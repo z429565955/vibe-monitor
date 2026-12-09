@@ -48,7 +48,7 @@ class FeishuProjectConfig:
     completion_notifications: bool | None = None
 
 
-FEISHU_BOT_PROVIDERS = ("codex", "claude", "cursor", "devin", "hermes", "antigravity")
+FEISHU_BOT_PROVIDERS = ("codex", "claude", "cursor", "devin", "hermes", "antigravity", "deepseek")
 
 
 def project_routing_keys(project: str | None) -> tuple[str, ...]:

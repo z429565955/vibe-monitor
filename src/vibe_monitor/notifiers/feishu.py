@@ -37,6 +37,7 @@ LOGGER = logging.getLogger(__name__)
 ChannelFactory = Callable[[FeishuConfig], Any]
 _ATTACHMENT_FALLBACK_SUMMARY_CHARACTERS = 500
 _PROVIDER_STYLES = {
+    "deepseek": ("🔵", "DeepSeek Harness", "blue"),
     "antigravity": ("🔷", "Antigravity", "blue"),
     "codex": ("🟦", "Codex", "blue"),
     "claude": ("🟧", "Claude", "orange"),
@@ -553,7 +554,7 @@ def _notification_card(
     status, time_label = _EVENT_LABELS[event.event_type]
     if (
         event.event_type is EventType.RUN_COMPLETED
-        and event.provider.strip().lower() in {"claude", "codex", "devin", "antigravity"}
+        and event.provider.strip().lower() in {"claude", "codex", "devin", "antigravity", "deepseek"}
     ):
         status, time_label = "✅ 本轮结束", "回复时间"
     project = event.project.strip() if event.project else ""

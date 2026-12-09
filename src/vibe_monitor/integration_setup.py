@@ -144,6 +144,7 @@ _TARGETS: tuple[_HookTarget, ...] = (
         format="cursor",
     ),
     _HookTarget("devin", "Devin Local", ".config/devin/config.json", True, _DEVIN_HOOKS),
+    _HookTarget("deepseek", "DeepSeek Harness", ".dsh/profiles/desktop/cordis.patch.yml", False, (), format="dsh"),
     _HookTarget("antigravity", "Antigravity", ".gemini/config/hooks.json", False,
                 _ANTIGRAVITY_HOOKS, format="antigravity"),
 )
@@ -184,6 +185,7 @@ def install_detected_integrations(
             continue
 
         try:
+            path = _target_path(user_home, target)
             changed = _merge_hook_config(path, target, hook_executable)
             configured = _hook_config_complete(path, target)
             results.append(
@@ -230,6 +232,7 @@ def inspect_integration_statuses(
     for target in _TARGETS:
         path = user_home / target.relative_path
         try:
+            path = _target_path(user_home, target)
             checks[target.provider] = (_hook_config_complete(path, target), None, path)
         except (OSError, ValueError, IntegrationConfigError) as error:
             checks[target.provider] = (False, _one_line(error), path)
@@ -292,6 +295,15 @@ def inspect_integration_statuses(
         key="antigravity", label="Antigravity", detected=bool(detected.get("antigravity")),
         configured=checks["antigravity"][0], error=checks["antigravity"][1],
     ))
+    configured, error, profile = checks["deepseek"]
+    status = _direct_status(key="deepseek", label="DeepSeek Harness", detected=bool(detected.get("deepseek")),
+                            configured=configured, error=error)
+    if status.state == "ready" and _older_process_is_running(
+        profile, proc_root=proc_root, markers=("dsh-desktop-next",),
+    ):
+        status = IntegrationStatus("deepseek", "DeepSeek Harness", "restart_required",
+                                   "重新打开 DSH NEXT 后生效", True, True)
+    statuses.append(status)
     return statuses
 
 
@@ -358,6 +370,9 @@ def detect_tools(
         "cursor": cursor,
         "devin": bool(command_finder("devin") or command_finder("devin-desktop")
                       or (user_home / ".config/Devin").is_dir()),
+        "deepseek": bool(command_finder("dsh-desktop-next")
+                        or (user_home / ".config/DSH NEXT").is_dir()
+                        or (user_home / ".dsh/profiles/desktop/cordis.yml").is_file()),
         "antigravity": bool(command_finder("agy") or command_finder("antigravity")
                             or any((user_home / ".gemini" / name).is_dir() for name in
                                    ("antigravity", "antigravity-cli", "antigravity-ide"))),
@@ -382,12 +397,105 @@ def _direct_status(
         return IntegrationStatus(key, label, "not_detected", "未安装", False, False)
     if configured:
         return IntegrationStatus(key, label, "ready", "已接入", True, True)
+    if key == "deepseek":
+        return IntegrationStatus(key, label, "not_configured", "观察器未启用，或桌面配置尚未建立", True, False)
     if key == "antigravity":
         return IntegrationStatus(key, label, "not_configured", "Hooks 未启用或配置不完整", True, False)
     return IntegrationStatus(key, label, "not_configured", "等待自动配置", True, False)
 
 
+def _target_path(home: Path, target: _HookTarget) -> Path:
+    if target.format == "dsh":
+        # Desktop NEXT can choose its own data directory in its home picker.
+        marker = home / ".config/DSH NEXT/home/desktop-next-last-home.json"
+        if marker.is_file():
+            try:
+                selected = json.loads(marker.read_text(encoding="utf-8"))["home"]
+                if isinstance(selected, str) and Path(selected).is_absolute():
+                    return Path(selected) / "profiles/desktop/cordis.patch.yml"
+            except (ValueError, OSError, TypeError, KeyError) as error:
+                raise IntegrationConfigError(f"无法读取 DSH NEXT 数据目录 {marker}") from error
+            raise IntegrationConfigError(f"DSH NEXT 数据目录须为绝对路径 {marker}")
+    return home / target.relative_path
+
+
+_DSH_ID = "vibe-monitor-observer"
+_DSH_MODULE = Path(__file__).with_name("integrations") / "deepseek.mjs"
+
+
+def _dsh_profile(path: Path, executable: str | None = None) -> tuple[bool, bool]:
+    """Inspect or incrementally add an observer to a Desktop NEXT profile."""
+    if path.is_symlink():
+        raise IntegrationConfigError(f"拒绝读取符号链接 {path}")
+    if not path.parent.is_dir():
+        return False, False
+    mode = 0o600
+    rows = []
+    if path.exists():
+        if not path.is_file():
+            raise IntegrationConfigError(f"{path} 不是普通文件")
+        mode = stat.S_IMODE(path.stat().st_mode)
+        try:
+            with path.open(encoding="utf-8") as stream:
+                parsed = _round_trip_yaml().load(stream)
+        except Exception as error:
+            raise IntegrationConfigError(f"{path} 不是有效 YAML") from error
+        rows = [] if parsed is None else parsed
+    if not isinstance(rows, list) or not all(isinstance(row, Mapping) for row in rows):
+        raise IntegrationConfigError(f"{path} 应为 DSH 配置列表")
+    # Keep a self-contained module beside the profile. Removing the monitor
+    # executable later must not leave an unresolvable DSH plugin at startup.
+    module = path.with_name("vibe-monitor-observer.mjs")
+    entry = None
+    for row in rows:
+        if row.get("id") == _DSH_ID:
+            # Explicit overrides (including a user disable) take precedence.
+            return False, False
+        entries = row.get("insert", [])
+        if not isinstance(entries, list):
+            raise IntegrationConfigError(f"{path} 中的 insert 应为列表")
+        for item in entries:
+            if isinstance(item, Mapping) and item.get("id") == _DSH_ID:
+                if entry is not None:
+                    raise IntegrationConfigError(f"{path} 中有重复的 {_DSH_ID}")
+                entry = item
+    if entry is not None:
+        if "disabled" in entry and not isinstance(entry["disabled"], bool):
+            raise IntegrationConfigError(f"{path} 中的 disabled 必须是布尔值")
+        if entry.get("disabled") is True:
+            return False, False
+        if entry.get("name") != module.as_uri() or not isinstance(entry.get("config"), Mapping):
+            raise IntegrationConfigError(f"{path} 中的 {_DSH_ID} 与现有配置冲突")
+        if not isinstance(entry["config"].get("executable"), str) or not entry["config"]["executable"]:
+            raise IntegrationConfigError(f"{path} 中缺少 Vibe Monitor 命令")
+    if module.is_symlink() or (module.exists() and not module.is_file()):
+        raise IntegrationConfigError(f"无效的观察器路径 {module}")
+    source = _DSH_MODULE.read_bytes()
+    present = module.is_file()
+    if present and module.read_bytes() != source:
+        raise IntegrationConfigError(f"观察器文件内容不同，已保留 {module}")
+    if executable is None:
+        return False, entry is not None and present
+    if not present:
+        # Publish the complete module before a new profile can reference it.
+        with tempfile.NamedTemporaryFile(dir=module.parent) as staged:
+            staged.write(source)
+            staged.flush()
+            os.fsync(staged.fileno())
+            os.link(staged.name, module)
+    if entry is None:
+        rows.append({"insert": [{"id": _DSH_ID, "name": module.as_uri(),
+                                 "config": {"executable": executable}}]})
+        _atomic_write_yaml(path, rows, mode=mode)
+    return not present or entry is None, True
+
+
 def _merge_hook_config(path: Path, target: _HookTarget, executable: str) -> bool:
+    if target.format == "dsh":
+        if not path.parent.is_dir():
+            return False
+        with _exclusive_lock(path.with_name(f".{path.name}.vibe-monitor.lock")):
+            return _dsh_profile(path, executable)[0]
     if target.format == "hermes":
         return _merge_hermes_hook_config(path, target, executable)
 
@@ -471,6 +579,8 @@ def _merge_hook_config(path: Path, target: _HookTarget, executable: str) -> bool
 
 
 def _hook_config_complete(path: Path, target: _HookTarget) -> bool:
+    if target.format == "dsh":
+        return _dsh_profile(path)[1]
     if target.format == "hermes":
         return _hermes_hook_config_complete(path, target)
 
@@ -827,7 +937,7 @@ def _atomic_write_json(path: Path, document: Mapping[str, Any], *, mode: int) ->
             pass
 
 
-def _atomic_write_yaml(path: Path, document: Mapping[str, Any], *, mode: int) -> None:
+def _atomic_write_yaml(path: Path, document: Mapping[str, Any] | list, *, mode: int) -> None:
     descriptor, temporary_name = tempfile.mkstemp(
         dir=path.parent,
         prefix=f".{path.name}.",

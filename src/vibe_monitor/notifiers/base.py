@@ -52,7 +52,7 @@ def format_event(
     label, urgency = _EVENT_PRESENTATION[event.event_type]
     if (
         event.event_type is EventType.RUN_COMPLETED
-        and event.provider.strip().lower() in {"claude", "codex", "devin", "antigravity"}
+        and event.provider.strip().lower() in {"claude", "codex", "devin", "antigravity", "deepseek"}
     ):
         label = "Turn ended"
     title = f"{event.provider.strip()} · {label}"

@@ -70,6 +70,7 @@ _PROVIDER_LABELS = {
     "hermes": "Hermes",
     "devin": "Devin",
     "antigravity": "Antigravity",
+    "deepseek": "DeepSeek Harness",
 }
 _DEPENDENCY_INSTALL_COMMAND = (
     "sudo apt install python3-gi gir1.2-gtk-3.0 "

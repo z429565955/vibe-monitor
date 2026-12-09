@@ -4,6 +4,18 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.35.0 — 2026-12-01
+
+### 中文：DeepSeek Harness 接入
+
+- 新增 DeepSeek Harness / DSH NEXT 的本地状态与待处理事件监控。
+- 向选定桌面配置增量接入 Observer。
+
+### English: DeepSeek Harness integration
+
+- Observe local DeepSeek Harness / DSH NEXT turns and pending user actions.
+- Incrementally install the observer in the selected desktop profile.
+
 ## 0.34.4 — 2026-11-25
 
 ### 中文：Antigravity 额度左对齐
