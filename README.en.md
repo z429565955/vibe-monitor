@@ -30,7 +30,9 @@ These two top-bar images are **AI-generated illustrations** with a fictional clo
 
 ### Quota management: names, plans, balances, and account order
 
-![Vibe Monitor quota management example](docs/images/quota-demo.png)
+<a href="docs/images/quota-demo.png"><img src="docs/images/quota-demo.png" alt="Vibe Monitor quota management example" width="420"></a>
+
+Click the image to view it at full size.
 
 The dropdown and quota-management images use real GTK components with **fictional accounts and sample balances**. They contain no real login information. The menu image shows the dropdown component, not a full GNOME desktop capture.
 

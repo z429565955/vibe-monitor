@@ -30,7 +30,9 @@ Vibe Monitor 位于顶栏右侧：图标颜色表示状态，旁边显示对应�
 
 ### 额度管理：账户名称、套餐、剩余比例与排序
 
-![Vibe Monitor 额度管理示例](docs/images/quota-demo.png)
+<a href="docs/images/quota-demo.png"><img src="docs/images/quota-demo.png" alt="Vibe Monitor 额度管理示例" width="420"></a>
+
+点击图片可查看原尺寸。
 
 下拉菜单和额度管理这两张图使用真实 GTK 组件与**虚构账户、示例额度**生成，不包含真实登录信息。菜单图展示下拉菜单组件，并非完整 GNOME 桌面截图。
 

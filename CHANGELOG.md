@@ -4,6 +4,11 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 2026-12-09 — 介绍图片尺寸 / README image sizing
+
+- 缩小中英文介绍中的额度管理图片，与下拉菜单示例保持相同宽度；点击可查看原尺寸。
+- Reduce the quota-management image to the dropdown example's width in both guides, with a link to the full-size image.
+
 ## 2026-12-09 — Ubuntu 顶栏示意图 / Ubuntu top-bar illustrations
 
 - 在中英文介绍中加入单个 AI 工作及 Codex + Antigravity 同时工作的顶栏示意图。
