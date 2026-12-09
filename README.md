@@ -8,6 +8,8 @@ Vibe Monitor 适合同时使用多个 AI 编程工具、多个项目或多个订
 
 当前应用版本：**0.38.0**。界面主要使用中文，本文和英文说明介绍的是同一套功能。
 
+**当前主分支采用源码可用许可：个人及公司内部使用免费，转售或集成到收费产品需购买商业授权。** 已发布的 0.38.0 及更早版本保留原有 MIT 授权，见 [使用范围与商业授权](COMMERCIAL_LICENSE.md)。
+
 ## 看起来是什么样
 
 ### Ubuntu 顶栏：单个 AI 工作中
@@ -159,4 +161,17 @@ PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v
 
 本仓库首次公开时，按原有归档导入了 **0.34.4–0.38.0 的 10 个版本**。它们是可核对发布包的历史快照，不是伪造的原始开发提交。较早 5 个版本的开发文件并不完整，详情见 [历史来源说明](docs/release-history.md)。
 
-项目代码采用 [MIT License](LICENSE)。内置 Lark Channel SDK 和 Protocol Buffers 的许可及声明见 [第三方目录](vendor/lark-channel-sdk/)。
+当前主分支采用 [Vibe Monitor Source-Available License 1.0](LICENSE)，属于源码可用许可，不是标准开源许可证：
+
+| 使用方式 | 授权规则 |
+| --- | --- |
+| 个人自用或公司内部使用 | 免费 |
+| 用它辅助开发收费产品，但不将其代码或程序包含在产品中 | 免费 |
+| 免费分享原版或修改版，且不作为收费产品的一部分 | 免费，保留相关许可与声明 |
+| 转售原版或修改版，或将其代码、程序集成到收费产品中 | 需要另行购买商业授权 |
+
+收费集成不以本项目是否为主要功能或是否单独标价为条件。联系入口、具体边界和历史授权说明见 [使用范围与商业授权](COMMERCIAL_LICENSE.md)。
+
+**新许可不收回既有 MIT 授权。** 已发布的 `v0.34.4`–`v0.38.0`、变更前的主分支历史及原已按 MIT 授权的代码保留相关权利；原文见 [历史 MIT 许可](docs/legacy-mit-license.txt)。本次未发布新安装包，当前 0.38.0 下载仍按原许可提供。
+
+内置 Lark Channel SDK 和 Protocol Buffers 保留各自的 MIT、BSD-3-Clause 许可，详见 [第三方目录](vendor/lark-channel-sdk/)。

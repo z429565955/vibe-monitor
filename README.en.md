@@ -8,6 +8,8 @@ Vibe Monitor is for Ubuntu users who work with several AI coding tools, projects
 
 Current application version: **0.38.0**. The native interface is primarily in Chinese; both README files describe the same features.
 
+**Current main uses a source-available license: personal and internal business use are free; resale or inclusion in paid products requires a paid commercial license.** Published version 0.38.0 and earlier versions retain their original MIT rights. See [usage and commercial licensing](COMMERCIAL_LICENSE.md#english).
+
 ## A quick look
 
 ### Ubuntu top bar: one agent working
@@ -159,4 +161,17 @@ For a Debian build, install the dependencies listed in `packaging/ubuntu-build-p
 
 The first public import includes **10 archived versions, 0.34.4–0.38.0**. These are release snapshots checked against their archived packages, not invented original development commits. The earliest five have incomplete development files; see [release provenance](docs/release-history.md).
 
-Project code uses the [MIT License](LICENSE). Licenses and notices for the bundled Lark Channel SDK and Protocol Buffers are under [vendor/lark-channel-sdk](vendor/lark-channel-sdk/).
+Current main uses the [Vibe Monitor Source-Available License 1.0](LICENSE). This is source-available, not an OSI-approved open-source license:
+
+| Use | Licensing rule |
+| --- | --- |
+| Personal or internal business use | Free |
+| Using it to help develop a paid product without including its code or program in that product | Free |
+| Sharing original or modified copies free of charge, outside a paid product | Free; retain applicable licenses and notices |
+| Reselling the original or a modified version, or including its code or program in a paid product | Separate paid commercial license required |
+
+Paid integration does not depend on whether Vibe Monitor is the main feature or has an itemized price. See [usage and commercial licensing](COMMERCIAL_LICENSE.md#english) for contact details, boundaries, and earlier licenses.
+
+**Existing MIT permissions are not withdrawn.** Published `v0.34.4`–`v0.38.0`, earlier main-branch history, and code already licensed under MIT retain those rights; see the [original MIT license](docs/legacy-mit-license.txt). No new installer accompanies this change: the 0.38.0 downloads retain their original license.
+
+The bundled Lark Channel SDK and Protocol Buffers retain their MIT and BSD-3-Clause licenses, respectively; see [vendor/lark-channel-sdk](vendor/lark-channel-sdk/).

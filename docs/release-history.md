@@ -4,6 +4,8 @@
 
 ## 中文
 
+2026-12-09 的后续许可变更只适用于携带新许可的主分支快照及后续发布。下列 10 个历史标签和原始安装包保持原有 MIT 及第三方授权；既有 MIT 权利不因主分支改用源码可用许可而撤回，详见 [授权说明](../COMMERCIAL_LICENSE.md)。
+
 首次公开前，本地 Git 仓库没有开发提交，但保留了每个版本的 Debian 安装包、Python wheel 和 Debian changelog。本次将最近 10 个版本导入为独立提交、标签及 GitHub Release。
 
 - 所有导入提交均在本次发布时创建，没有伪造早期提交日期或原开发历史。
@@ -14,6 +16,8 @@
 - 日期表中的日期是应用版本记录日期；GitHub 导入日期为 2026-12-09。主分支补充了公开使用文档与虚构账户示例图。
 
 ## English
+
+The subsequent licensing change on 2026-12-09 applies to main-branch snapshots and later releases carrying the new license. The ten historical tags and original installers below retain their MIT and third-party licenses. Existing MIT rights are not withdrawn by the source-available license on main; see the [licensing guide](../COMMERCIAL_LICENSE.md#english).
 
 Before the first public import, the local Git repository had no development commits. Debian packages, Python wheels, and Debian changelogs were retained. The ten most recent versions are now represented by separate import commits, tags, and GitHub Releases.
 

@@ -1,29 +1,20 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: vibe-monitor
-Source: local development snapshot
+Source: https://github.com/z429565955/vibe-monitor
 
 Files: *
 Copyright: 2026 Vibe Monitor Contributors
-License: MIT
- Permission is hereby granted, free of charge, to any person obtaining a copy
- of this software and associated documentation files (the "Software"), to deal
- in the Software without restriction, including without limitation the rights
- to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- copies of the Software, and to permit persons to whom the Software is
- furnished to do so, subject to the following conditions:
- .
- The above copyright notice and this permission notice shall be included in
- all copies or substantial portions of the Software.
- .
- THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- THE SOFTWARE.
+License: Vibe-Monitor-Source-Available-1.0
+Comment: Earlier MIT grants remain valid, including for previously licensed
+ code retained in this snapshot. Archived v0.34.4 through v0.38.0 retain
+ their original licenses. See COMMERCIAL_LICENSE.md and
+ docs/legacy-mit-license.txt for the transition and original MIT notice.
 
-Files: src/lark_channel/*
+Files: docs/legacy-mit-license.txt
+Copyright: 2026 Vibe Monitor Contributors
+License: MIT
+
+Files: src/lark_channel/* vendor/lark-channel-sdk/*
 Copyright: 2026 Lark Technologies Pte. Ltd.
 License: MIT
 
@@ -53,3 +44,120 @@ License: BSD-3-Clause
  CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
  ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
  POSSIBILITY OF SUCH DAMAGE.
+
+License: Vibe-Monitor-Source-Available-1.0
+ Vibe Monitor Source-Available License 1.0
+ Published: 2026-12-09
+ Copyright (c) 2026 Vibe Monitor Contributors
+ .
+ This is a custom source-available license, not an OSI-approved open-source
+ license. The English text below is the governing license text. A Chinese
+ explanation and commercial-license information are in COMMERCIAL_LICENSE.md.
+ .
+ 1. Scope and earlier licenses
+ .
+ "Licensor" means each copyright holder offering their Vibe Monitor material
+ under this license, solely to the extent they have authority to license it.
+ "Covered Software" means that material in a source snapshot or release that
+ carries this license, including its copyright-protected portions in modified
+ versions. "You" means the individual or organization exercising these rights.
+ .
+ This license does not replace third-party licenses or withdraw rights already
+ granted under MIT or any other license. In particular, the published tags
+ v0.34.4 through v0.38.0 and the main-branch history through commit
+ 7833667f586613f3002bfa0c0e00d9766cd1bb43 retain their original licenses.
+ Material already made available under MIT may continue to be used, modified,
+ and commercially redistributed under MIT, including where the same material
+ is retained in a later snapshot. See docs/legacy-mit-license.txt for the
+ original Vibe Monitor MIT notice. This license makes no retroactive fee claim.
+ .
+ Separately licensed material, including the Lark Channel SDK and Protocol
+ Buffers, remains governed by its own notices. Nothing here restricts rights
+ you have independently under those licenses or applicable law.
+ .
+ 2. Free permissions
+ .
+ Subject to this license, the Licensor grants you a worldwide, non-exclusive,
+ royalty-free copyright license to use, run, copy, study, and modify the
+ Covered Software for personal use or the internal operations of you or your
+ organization. Internal use includes use by employees and contractors acting
+ for that organization, including use in a for-profit business.
+ .
+ Using the Covered Software as an internal tool to develop, test, monitor,
+ or operate your own products or perform paid client work is permitted free
+ of charge, provided you do not sell it or include it in a paid product as
+ described in section 3. Your independently created products and task outputs
+ do not become Covered Software merely because you used Vibe Monitor.
+ .
+ You may also share original or modified copies without charge, provided the
+ sharing is not part of a restricted use in section 3. Include this license
+ and all applicable copyright, attribution, and third-party notices with the
+ copies. The covered portions remain subject to these terms; recipients must
+ receive these permissions and conditions. There is no requirement to publish
+ private modifications or the source code of your independent work.
+ .
+ 3. Uses requiring a separate paid commercial license
+ .
+ The free permissions do not authorize either of the following:
+ .
+ (a) Selling, licensing for a fee, renting, or otherwise providing the Covered
+     Software, an original or modified copy, or its copyright-protected
+     portions to others in exchange for payment or other consideration.
+ .
+ (b) Incorporating, embedding, bundling, or distributing the Covered Software
+     or its copyright-protected portions as part of a product offered to
+     customers for payment or other consideration. This includes a paid
+     subscription or hosted product that supplies the Covered Software or
+     incorporates it into a customer-facing feature. Merely using it as an
+     internal tool as described in section 2 is not such incorporation.
+ .
+ These restrictions apply even if the Covered Software is only a small part
+ of the paid product, is described as a free component, or has no separately
+ itemized price. They do not claim ownership of ideas or independently written
+ implementations, and do not override section 1.
+ .
+ Before undertaking a restricted use, obtain a separate written commercial
+ license from the relevant rightsholder or their authorized representative
+ and meet its agreed payment conditions. That agreement must identify the
+ licensee, covered material or versions, permitted use and distribution,
+ duration, fees, and payment terms. No price or commercial permission is
+ implied by this document. An inquiry, donation, or unsolicited payment alone
+ does not grant a commercial license. See COMMERCIAL_LICENSE.md for contact.
+ .
+ 4. Other rights and compliance
+ .
+ Copyright remains with the respective rightsholders. No trademark rights or
+ permission to imply their endorsement are granted. Rights not granted here
+ are reserved, subject to section 1. These free permissions apply only while
+ you comply with their conditions. A separately executed commercial license
+ governs the additional rights it expressly grants; third-party rights remain
+ subject to their own licenses.
+ .
+ 5. Disclaimer
+ .
+ TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE COVERED SOFTWARE IS
+ PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+ BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+ PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE LICENSOR OR
+ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+ IN CONNECTION WITH THE COVERED SOFTWARE OR ITS USE OR OTHER DEALINGS IN IT.
+
+License: MIT
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.

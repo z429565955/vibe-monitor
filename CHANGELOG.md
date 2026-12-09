@@ -4,6 +4,16 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 2026-12-09 — 源码可用与商业授权 / Source-available and commercial licensing
+
+- 主分支采用 Vibe Monitor Source-Available License 1.0：个人和公司内部使用免费，转售或收费集成需另行购买商业授权；免费分享与修改保留许可及版权声明。
+- 新增中英文商业授权说明和公开联系入口，同步介绍及打包许可元数据；价格与具体授权范围另行书面约定。
+- 保留历史 MIT 文本和第三方许可。已发布的 10 个标签、安装包、旧版代码及其既有授权不变；本次不发布新应用版本或重装本机程序。
+
+- Adopt Vibe Monitor Source-Available License 1.0 on main: personal and internal business use remain free; resale and paid-product integration require a separately purchased commercial license. Free sharing and modification retain license and copyright notices.
+- Add bilingual commercial-licensing guidance and a public contact route; align the guides and packaging license metadata. Fees and the specific grant are agreed separately in writing.
+- Preserve the original MIT text and third-party licenses. The ten published tags, installers, earlier code, and existing grants remain unchanged. No new application release or local reinstall is included.
+
 ## 2026-12-09 — 介绍图片尺寸 / README image sizing
 
 - 缩小中英文介绍中的额度管理图片，与下拉菜单示例保持相同宽度；点击可查看原尺寸。
