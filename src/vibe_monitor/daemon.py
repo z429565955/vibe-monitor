@@ -436,6 +436,25 @@ class MonitorService:
         self._lock = threading.RLock()
         self._closed = False
 
+    def check_agy_processes(self) -> None:
+        """Retire only confirmed CLI exits, under the same lock as live hooks."""
+        with self._lock:
+            if self._closed:
+                return
+            exited = self._engine.idle_exited_agy()
+            if not exited:
+                return
+            self._dispatcher.invalidate_sessions(session.key for session in exited)
+            snapshot = self._engine.snapshot(for_storage=True)
+            if self._persistence is not None:
+                self._persistence.submit(snapshot)
+            for session in exited:
+                record_diagnostic(
+                    "daemon", "agy_process_exited", provider=session.provider,
+                    session_id=session.session_id, previous_state=session.state,
+                    current_state="idle", snapshot=snapshot,
+                )
+
     def handle(self, request: Mapping[str, Any]) -> dict[str, Any]:
         operation = request.get("op")
         if operation == "ping":
@@ -452,7 +471,7 @@ class MonitorService:
                 self._ensure_open()
                 cleared_keys = self._engine.clear_errors()
                 self._dispatcher.invalidate_sessions(cleared_keys)
-                snapshot = self._engine.snapshot()
+                snapshot = self._engine.snapshot(for_storage=True)
                 if cleared_keys and self._persistence is not None:
                     self._persistence.submit(snapshot)
                 record_diagnostic("daemon", "errors_cleared", cleared=len(cleared_keys), snapshot=snapshot)
@@ -468,7 +487,7 @@ class MonitorService:
             event = AgentEvent.from_dict(raw_event)
             with self._lock:
                 self._ensure_open()
-                result = self._engine.apply(event)
+                result = self._engine.apply(event, agy_owner=raw_event.get("agy_owner"))
                 if result.accepted:
                     # Keep state transitions and completion cancellation in the
                     # same per-service order across request-handler threads.
@@ -476,7 +495,7 @@ class MonitorService:
                         event,
                         notification_required=result.notification_required,
                     )
-                snapshot = self._engine.snapshot()
+                snapshot = self._engine.snapshot(for_storage=True)
                 record_diagnostic(
                     "daemon", "event_applied", event=event, snapshot=snapshot,
                     accepted=result.accepted, state_changed=result.state_changed,
@@ -486,7 +505,7 @@ class MonitorService:
                 if (
                     result.accepted
                     and self._persistence is not None
-                    and (result.state_changed or result.notification_required)
+                    and (result.state_changed or result.notification_required or result.owner_changed)
                 ):
                     self._persistence.submit(snapshot)
             return {
@@ -550,6 +569,11 @@ class _LimitedThreadingMixIn(socketserver.ThreadingMixIn):
     # event between StateEngine.apply() and persistence/notification submit.
     daemon_threads = False
     max_request_threads = 64
+    monitor_service: MonitorService
+
+    def service_actions(self) -> None:
+        # serve_forever already wakes for each request and during idle periods.
+        self.monitor_service.check_agy_processes()
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self._request_slots = threading.BoundedSemaphore(self.max_request_threads)

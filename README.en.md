@@ -6,7 +6,7 @@
 
 Vibe Monitor is for Ubuntu users who work with several AI coding tools, projects, or subscription accounts. It brings scattered terminal and editor activity into one place so you can see **which agents are working, which need your attention, which turns have finished, and how much account quota remains**.
 
-Current application version: **0.39.2**. The native interface is primarily in Chinese; both README files describe the same features.
+Current application version: **0.39.3**. The native interface is primarily in Chinese. Both README files describe the same features.
 
 **Current main uses a source-available license: personal and internal business use are free; resale or inclusion in paid products requires a paid commercial license.** Published version 0.38.0 and earlier versions retain their original MIT rights. See [usage and commercial licensing](COMMERCIAL_LICENSE.md#english).
 
@@ -74,7 +74,7 @@ The product targets **Ubuntu GNOME desktops**. The current release has been veri
 2. In the download directory, run:
 
    ```bash
-   sudo apt install ./vibe-monitor_0.39.2_all.deb
+   sudo apt install ./vibe-monitor_0.39.3_all.deb
    ```
 
 3. Open **Vibe Monitor** from the application menu, then open the top-bar icon → **Settings / 设置…**.
@@ -133,6 +133,8 @@ Do not commit or share your configuration, webhooks, app secrets, or account-sta
 ## Diagnosing an incorrect status
 
 If the icon disagrees with the menu, click **立即刷新** (Refresh now). This rereads the daemon state and requests the current icon again even if the state has not changed. It also refreshes both quota views. If the menu still shows a pending action, respond in the original AI client. **清除错误状态** (Clear errors) only acknowledges failed sessions.
+
+On Linux, if `agy` exits without a final hook, Vibe Monitor returns its working and pending sessions to idle once it confirms that process has exited. Other processes, sessions without a known owner and failures keep their existing status.
 
 Starting with 0.39.0, local diagnostics are recorded automatically in `~/.local/state/vibe-monitor/diagnostics/status.log`. A custom `VIBE_MONITOR_STATE_DIR` or `XDG_STATE_HOME` moves the log with the state directory.
 

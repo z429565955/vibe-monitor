@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+from .agy_process import session_owner
 from .model import EventType, MonitorState
 from .paths import state_file
 
@@ -154,7 +155,8 @@ class JsonStateStore:
         except ValueError:
             return False
         age = (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).total_seconds()
-        return -300 <= age <= self.max_age_seconds
+        # Same-boot agy owners can be checked directly even after a long run.
+        return -300 <= age and (age <= self.max_age_seconds or "agy_owner" in value)
 
 
 def _secure_directory(directory: Path) -> None:
@@ -195,6 +197,9 @@ def _minimal_session(value: Any) -> dict[str, Any] | None:
     project = _project_basename(value.get("project"))
     if project:
         result["project"] = project
+    owner = session_owner(provider, state, value.get("agy_owner"))
+    if owner is not None:
+        result["agy_owner"] = list(owner)
     return result
 
 

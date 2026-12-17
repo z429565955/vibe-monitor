@@ -4,6 +4,14 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.39.3 — 2026-12-17
+
+- 修复关闭 `agy` 后顶栏仍显示 Antigravity 工作中的问题。后台确认对应进程已退出后，自动将该进程的工作中和待判断会话转为待机。
+- 通过进程号和启动时间区分多个终端，保留其他任务与失败记录。自动处理记入本机日志，不发送完成通知。
+
+- Return working and pending Antigravity CLI sessions to idle when their `agy` process exits without a final hook.
+- Match the PID and start time to keep concurrent tasks and failures intact. Record the exit locally without announcing a successful turn.
+
 ## 0.39.2 — 2026-12-17
 
 - 修复 Codex 后台整理记忆时，顶栏可能一直显示“工作中”的问题。只在临时任务明确没有会话记录且位于 Codex 记忆根目录时应用这项新过滤。

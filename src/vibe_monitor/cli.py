@@ -232,7 +232,17 @@ def _handle_hook(
         events = normalize_hook(provider, payload)
         record_diagnostic("hook", "normalized", events=len(events), **context)
         for event in events:
-            response = send_event(event.to_dict(), timeout=0.75)
+            wire = event.to_dict()
+            if provider == "antigravity" and event.event_type in {
+                EventType.RUN_STARTED, EventType.USER_ACTION_REQUIRED,
+            }:
+                from .agy_process import hook_owner
+
+                owner = hook_owner()
+                if owner is not None:
+                    # Keep process identity out of notifications and hook payloads.
+                    wire["agy_owner"] = owner
+            response = send_event(wire, timeout=0.75)
             record_diagnostic(
                 "hook", "delivered", event=event,
                 accepted=response.get("accepted") if isinstance(response, Mapping) else None,

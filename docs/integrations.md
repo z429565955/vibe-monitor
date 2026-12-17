@@ -73,6 +73,15 @@ vibe-monitor hook antigravity --event Stop
 | `Stop`, idle with another reason | Idle without a completion announcement |
 
 Missing or invalid `fullyIdle` cannot produce a successful completion.
+On Linux, Vibe Monitor also checks the `agy` process that launched each active
+hook, directly or through a command shell. The private same-boot state file
+keeps its PID and start time while the session is working or awaiting input.
+If that process exits or its PID is reused, the daemon returns the session to
+idle and logs `agy_process_exited` without sending a completion notification.
+Newer hooks replace the previous binding. Missing owner information, unreadable
+process metadata and elapsed time alone do not trigger cleanup. Other clients
+and failed sessions keep their normal hook behavior.
+
 Tool permission prompts that are not represented by `ask_permission` have no
 separate documented permission-wait hook, so they cannot reliably turn the lamp yellow.
 On successful completion, the hook accepts the visible last assistant message or reads the final record of the current conversation’s local transcript. A completed model reply supplies the summary to channels with summaries enabled. If the compact transcript marks the text as truncated, the same step in the full transcript supplies the answer. If the hook returns no summary, the Feishu worker checks the UUID-specific conversation log near the stop time and allows a brief flush delay. The local Orca host can also supply a visible reply for an identified completion with the same session, host turn and stop time. A missing or ambiguous reply is identified on the card. The service logs the lookup outcome, source and character count for diagnosis. The adapter omits prompts, reasoning, tool arguments and raw errors.

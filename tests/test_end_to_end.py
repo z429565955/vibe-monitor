@@ -32,6 +32,25 @@ class HookEndToEndTests(unittest.TestCase):
             self.assertEqual("", output.getvalue())
             self.assertEqual(state, request_snapshot(endpoint=self.endpoint)["aggregate_state"])
 
+    def test_agy_exit_is_detected_without_another_hook_or_manual_refresh(self) -> None:
+        exited = threading.Event()
+        checked = threading.Event()
+
+        def has_exited(owner):
+            if owner == (33, 123) and exited.is_set():
+                checked.set()
+                return True
+            return False
+
+        with patch("vibe_monitor.agy_process.hook_owner", return_value=(33, 123)), \
+             patch("vibe_monitor.agy_process.has_exited", side_effect=has_exited), \
+             patch("sys.stdin", io.StringIO('{"conversationId":"session-a"}')):
+            self.assertEqual(0, main(["hook", "antigravity", "--event", "PreInvocation", "--strict"]))
+            self.assertEqual("working", request_snapshot(endpoint=self.endpoint)["aggregate_state"])
+            exited.set()
+            self.assertTrue(checked.wait(timeout=3))
+            self.assertEqual("idle", request_snapshot(endpoint=self.endpoint)["aggregate_state"])
+
     def test_question_hook_returns_while_notification_delivery_is_blocked(self) -> None:
         class BlockedNotifier:
             def __init__(self):

@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from typing import Any, Mapping
 
+from . import agy_process
 from .model import AgentEvent, EventType, MonitorState, REPLY_EVENTS
 
 
@@ -38,9 +39,12 @@ class SessionSnapshot:
     turn_id: str | None = None
     summary: str | None = None
     last_event: EventType = EventType.SESSION_IDLE
+    agy_owner: tuple[int, int] | None = None
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self, *, for_storage: bool = False) -> dict[str, Any]:
         value = asdict(self)
+        if not for_storage or self.agy_owner is None:
+            value.pop("agy_owner")
         value["state"] = self.state.value
         value["last_event"] = self.last_event.value
         return value
@@ -54,6 +58,7 @@ class ApplyResult:
     current_state: MonitorState
     notification_required: bool
     rejection_reason: str | None = None
+    owner_changed: bool = False
 
 
 class StateEngine:
@@ -67,7 +72,7 @@ class StateEngine:
         self._dedupe_capacity = dedupe_capacity
         self._session_capacity = session_capacity
 
-    def apply(self, event: AgentEvent) -> ApplyResult:
+    def apply(self, event: AgentEvent, *, agy_owner: object = None) -> ApplyResult:
         target_state = EVENT_TO_STATE[event.event_type]
         existing = self._sessions.get(event.session_key)
         previous_state = existing.state if existing else None
@@ -110,6 +115,9 @@ class StateEngine:
             )
 
         self._remember(event.dedupe_key)
+        # A resumed conversation may have a different owner. A newer event
+        # with unknown ancestry must also detach the previous process.
+        owner = agy_process.session_owner(event.provider, target_state, agy_owner)
         self._sessions[event.session_key] = SessionSnapshot(
             key=event.session_key,
             provider=event.provider,
@@ -120,6 +128,7 @@ class StateEngine:
             turn_id=event.turn_id or (existing.turn_id if existing else None),
             summary=event.summary,
             last_event=event.event_type,
+            agy_owner=owner,
         )
         self._enforce_session_capacity()
 
@@ -133,7 +142,21 @@ class StateEngine:
             previous_state=previous_state,
             current_state=target_state,
             notification_required=should_notify,
+            owner_changed=existing is not None and existing.agy_owner != owner,
         )
+
+    def idle_exited_agy(self) -> tuple[SessionSnapshot, ...]:
+        exited = tuple(
+            session for session in self._sessions.values()
+            if session.agy_owner is not None and agy_process.has_exited(session.agy_owner)
+        )
+        for session in exited:
+            # Keep the last hook timestamp so a delayed native Stop still wins.
+            self._sessions[session.key] = replace(
+                session, state=MonitorState.IDLE, last_event=EventType.SESSION_IDLE,
+                summary=None, agy_owner=None,
+            )
+        return exited
 
     def clear_errors(self) -> tuple[str, ...]:
         """Acknowledge and remove sticky failed sessions."""
@@ -155,9 +178,9 @@ class StateEngine:
             key=STATE_PRIORITY.__getitem__,
         )
 
-    def snapshot(self) -> dict[str, Any]:
+    def snapshot(self, *, for_storage: bool = False) -> dict[str, Any]:
         sessions = sorted(
-            (session.to_dict() for session in self._sessions.values()),
+            (session.to_dict(for_storage=for_storage) for session in self._sessions.values()),
             key=lambda value: (STATE_PRIORITY[MonitorState(value["state"])], value["updated_at"]),
             reverse=True,
         )
@@ -201,6 +224,7 @@ class StateEngine:
                 turn_id=_optional_snapshot_text(raw.get("turn_id")),
                 summary=_optional_snapshot_text(raw.get("summary")),
                 last_event=last_event,
+                agy_owner=agy_process.session_owner(provider, state, raw.get("agy_owner")),
             )
             restored += 1
         self._enforce_session_capacity()
