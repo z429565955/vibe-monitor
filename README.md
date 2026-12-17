@@ -6,7 +6,7 @@
 
 Vibe Monitor 适合同时使用多个 AI 编程工具、多个项目或多个订阅账户的 Ubuntu 用户。它把分散在终端与编辑器里的状态汇总到一个顶栏入口，帮助你知道：**谁还在工作、谁在等你操作、哪一轮已经结束，以及账户还剩多少额度。**
 
-当前应用版本：**0.39.0**。界面主要使用中文，本文和英文说明介绍的是同一套功能。
+当前应用版本：**0.39.1**。界面主要使用中文，本文和英文说明介绍的是同一套功能。
 
 **当前主分支采用源码可用许可：个人及公司内部使用免费，转售或集成到收费产品需购买商业授权。** 已发布的 0.38.0 及更早版本保留原有 MIT 授权，见 [使用范围与商业授权](COMMERCIAL_LICENSE.md)。
 
@@ -74,7 +74,7 @@ Vibe Monitor 位于顶栏右侧：图标颜色表示状态，旁边显示对应�
 2. 在下载目录执行：
 
    ```bash
-   sudo apt install ./vibe-monitor_0.39.0_all.deb
+   sudo apt install ./vibe-monitor_0.39.1_all.deb
    ```
 
 3. 从应用菜单启动 **Vibe Monitor**，然后打开顶栏图标 → **设置…**。
@@ -132,6 +132,8 @@ Antigravity 的“立即刷新”读取本地快照；在官方 `agy` 中运行 
 
 ## 状态异常时怎么排查
 
+顶栏图标和下拉菜单里的状态不一致时，点一次 **立即刷新**。它会重新读取后台状态，即使状态没变也会请求桌面更新图标，同时刷新两种额度。若菜单仍显示“待判断”，请回到对应的 AI 客户端处理请求。**清除错误状态** 只清除失败记录。
+
 从 0.39.0 起，自动在本机记录 `~/.local/state/vibe-monitor/diagnostics/status.log`。使用自定义 `VIBE_MONITOR_STATE_DIR` 或 `XDG_STATE_HOME` 时，日志随状态目录移动。
 
 - 记录 Hook 接收和投递、后台接受或拒绝事件的原因、状态变化，以及顶栏请求显示的状态。
@@ -139,7 +141,7 @@ Antigravity 的“立即刷新”读取本地快照；在官方 `agy` 中运行 
 - 每个文件最多 2 MiB，保留当前文件和 3 个轮转文件（`.1` 最新、`.3` 最旧），共约 8 MiB；不按天数保证留存。
 - 目录权限 `0700`、文件 `0600`。会话使用散列代号；不记录对话正文、工具参数、项目路径、账户邮箱、令牌或 Webhook，也不会自动上传日志。
 
-如果再次出现“AI 在工作但图标蓝色”，记下发生时间并点击一次“立即刷新”，随后查看该文件及轮转文件即可。它只能记录升级后的事件；`display_requested` 表示顶栏程序已请求相应图标，并不能证明 GNOME 最终画出了该颜色。日志不可写时会向系统日志报告错误类型，继续原有状态监控。
+如果刷新后图标仍然不对，记下发生时间，查看该文件及轮转文件。`display_requested` 表示顶栏程序已请求相应图标，无法据此确定 GNOME 最终画出的颜色。日志不可写时会向系统日志报告错误类型，继续原有状态监控。
 
 ## 工作方式
 
@@ -166,7 +168,7 @@ PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v
 
 在两个终端分别运行 `.venv/bin/vibe-monitor daemon` 和 `.venv/bin/vibe-monitor indicator`。不要与已安装的后台服务重复运行。
 
-构建 Debian 包需要 `packaging/ubuntu-build-packages.txt` 中的依赖，然后执行 `dpkg-buildpackage -us -uc -b`。0.39.0 的验证结果随本地安装包归档在 `VALIDATION.txt` 中，分别记录源码测试、隔离包验证和本机安装状态。
+构建 Debian 包需要 `packaging/ubuntu-build-packages.txt` 中的依赖，然后执行 `dpkg-buildpackage -us -uc -b`。本地安装包归档中的 `VALIDATION.txt` 分别记录源码测试、隔离包验证和本机安装状态。
 
 ## 历史版本与许可证
 

@@ -185,10 +185,13 @@ class DiagnosticTests(unittest.TestCase):
             controller._on_refresh(None)
             self.assertEqual(["manual_refresh", "display_requested"],
                              [row["action"] for row in self.entries()[-2:]])
+            self.assertNotEqual(self.entries()[-3]["alternate_icon"], self.entries()[-1]["alternate_icon"])
+            refreshed_icon = self.entries()[-1]["alternate_icon"]
             with patch("vibe_monitor.indicator._clear_error_state"):
                 controller._on_clear_errors(None)
             self.assertEqual(["manual_clear_errors", "display_requested"],
                              [row["action"] for row in self.entries()[-2:]])
+            self.assertEqual(refreshed_icon, self.entries()[-1]["alternate_icon"])
 
     def test_display_tracks_error_recovery_and_demo_separately(self):
         controller = self.controller({"aggregate_state": "working"})

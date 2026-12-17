@@ -1,4 +1,4 @@
-.TH VIBE-MONITOR 1 "December 2026" "vibe-monitor 0.39.0" "User Commands"
+.TH VIBE-MONITOR 1 "December 2026" "vibe-monitor 0.39.1" "User Commands"
 .SH NAME
 vibe-monitor \- monitor local AI coding agent status
 .SH SYNOPSIS
@@ -24,7 +24,8 @@ saved logins appear, without empty placeholders or a three-account limit.
 Each account submenu contains reset times, rename, and login actions.
 Settings provides a Codex quota management tab beside General, with manual refresh
 and account addition. The main menu refresh action updates both monitor state
-and all saved account quotas.
+and all saved account quotas. It also requests the current icon again even
+if the status is unchanged. Pending actions remain visible until resolved.
 Account names persist locally. Sign in through each slot's
 official browser link. Quotas refresh at startup, every hour, and on demand;
 missing or failed reads remain unknown. The monitor does not start tasks,

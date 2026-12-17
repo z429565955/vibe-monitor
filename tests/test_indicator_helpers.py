@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from vibe_monitor.indicator import (
@@ -18,19 +19,71 @@ from vibe_monitor.model import MonitorState
 
 
 class IndicatorHelperTests(unittest.TestCase):
-    def test_top_bar_refresh_updates_state_and_codex_quotas(self) -> None:
+    def _refresh_controller(self) -> IndicatorController:
         controller = object.__new__(IndicatorController)
         controller._set_demo_state = Mock()
+        controller._demo_state_provider = Mock(return_value=None)
+        controller._snapshot_provider = Mock()
+        controller._indicator = Mock()
+        controller._status_item = Mock()
+        controller._details_item = Mock()
         controller._codex_usage = Mock()
         controller._antigravity_usage = Mock()
-        controller.poll_once = Mock()
+        return controller
 
+    @patch("vibe_monitor.indicator.record_diagnostic")
+    def test_manual_refresh_reissues_the_same_artwork_and_normal_polls_keep_it(self, _log) -> None:
+        for state in MonitorState:
+            with self.subTest(state=state):
+                controller = self._refresh_controller()
+                controller._snapshot_provider.return_value = {"aggregate_state": state.value}
+                controller.poll_once()
+                set_icon = controller._indicator.set_icon_full
+                previous, description = set_icon.call_args.args
+                for _ in range(2):
+                    set_icon.reset_mock()
+                    controller._on_refresh(None)
+                    set_icon.assert_called_once()
+                    current, new_description = set_icon.call_args.args
+                    self.assertNotEqual(previous, current)
+                    self.assertEqual(icon_path_for_state(state).read_bytes(), Path(current).read_bytes())
+                    self.assertEqual(description, new_description)
+                    controller.poll_once()
+                    self.assertEqual((current, description), set_icon.call_args.args)
+                    previous = current
+                self.assertEqual(2, controller._codex_usage.refresh.call_count)
+                self.assertEqual(2, controller._antigravity_usage.refresh.call_count)
+
+    @patch("vibe_monitor.indicator.record_diagnostic")
+    def test_refresh_uses_the_latest_state_when_attention_has_ended(self, _log) -> None:
+        controller = self._refresh_controller()
+        controller._snapshot_provider.side_effect = [
+            {"aggregate_state": "needs_action"},
+            {"aggregate_state": "working", "sessions": [{"provider": "antigravity", "state": "working"}]},
+        ]
+        controller.poll_once()
         controller._on_refresh(None)
-
         controller._set_demo_state.assert_called_once_with(None)
-        controller._codex_usage.refresh.assert_called_once_with()
-        controller._antigravity_usage.refresh.assert_called_once_with()
-        controller.poll_once.assert_called_once_with()
+        path, description = controller._indicator.set_icon_full.call_args.args
+        self.assertEqual(icon_path_for_state("working").read_bytes(), Path(path).read_bytes())
+        self.assertEqual(presentation_for_state("working").accessible_description, description)
+        self.assertEqual("状态：工作中 · Antigravity", controller._status_item.set_label.call_args.args[0])
+
+    @patch("vibe_monitor.indicator.record_diagnostic")
+    def test_refresh_during_daemon_outage_keeps_error_visible_until_recovery(self, _log) -> None:
+        controller = self._refresh_controller()
+        controller._snapshot_provider.side_effect = [
+            ConnectionError(), ConnectionError(), {"aggregate_state": "idle"},
+        ]
+        controller.poll_once()
+        set_icon = controller._indicator.set_icon_full
+        before = set_icon.call_args.args[0]
+        controller._on_refresh(None)
+        after = set_icon.call_args.args[0]
+        self.assertNotEqual(before, after)
+        self.assertEqual(icon_path_for_state("error").read_bytes(), Path(after).read_bytes())
+        controller.poll_once()
+        self.assertEqual(icon_path_for_state("idle").read_bytes(), Path(set_icon.call_args.args[0]).read_bytes())
 
     def test_settings_share_the_running_quota_controller_and_reuse_the_window(self) -> None:
         controller = object.__new__(IndicatorController)

@@ -4,6 +4,14 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.39.1 — 2026-12-14
+
+- 修复状态未变时“立即刷新”无法触发顶栏图标更新的问题。现在每次点击都会按最新状态重新请求图标，并继续刷新 Codex 和 Gemini 额度。
+- 如果仍有待处理请求，黄色感叹号会保留。“清除错误状态”仍只清除失败记录。
+
+- Fix manual refresh when the monitor state is unchanged. Each click now reissues the current top-bar icon and refreshes both Codex and Gemini quotas.
+- Pending actions keep their yellow indicator. Clearing errors still acknowledges only failed sessions.
+
 ## 0.39.0 — 2026-12-09
 
 - 增加本地状态诊断日志，串联 Hook 接收/投递、后台判定与顶栏显示请求，帮助定位工作中却显示蓝色等问题；未将此前误报宣称为已修复。

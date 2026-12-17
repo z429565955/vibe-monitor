@@ -152,6 +152,11 @@ ignored hooks and rejected state events retain their reason. Antigravity
 receipt records also retain valid invocation/execution/step numbers,
 `fullyIdle` and recognized termination reasons, excluding tool arguments.
 
+From 0.39.1, each manual refresh switches between two paths for the same SVG.
+This triggers Ayatana's `NewIcon` signal even on an unchanged state. The
+`alternate_icon` flag in `display_requested` identifies which path was used.
+Ordinary polls keep the selected path until the next manual refresh.
+
 Indicator records are emitted on changes, manual refresh/error clearing and
 once per minute while unchanged. They describe the requested icon, not an
 independent observation of GNOME rendering. Files rotate at 2 MiB with three

@@ -97,7 +97,7 @@ def record(
     for key, value in fields.items():
         if key in _TEXT_FIELDS and (value is None or isinstance(value, str) and value in _TEXT_FIELDS[key]):
             entry[key] = value
-        elif key in {"accepted", "state_changed", "fully_idle"} and type(value) is bool:
+        elif key in {"accepted", "state_changed", "fully_idle", "alternate_icon"} and type(value) is bool:
             entry[key] = value
         elif key in {"events", "cleared", "invocation", "execution", "step"} and type(value) is int and value >= 0:
             entry[key] = value

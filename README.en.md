@@ -6,7 +6,7 @@
 
 Vibe Monitor is for Ubuntu users who work with several AI coding tools, projects, or subscription accounts. It brings scattered terminal and editor activity into one place so you can see **which agents are working, which need your attention, which turns have finished, and how much account quota remains**.
 
-Current application version: **0.39.0**. The native interface is primarily in Chinese; both README files describe the same features.
+Current application version: **0.39.1**. The native interface is primarily in Chinese; both README files describe the same features.
 
 **Current main uses a source-available license: personal and internal business use are free; resale or inclusion in paid products requires a paid commercial license.** Published version 0.38.0 and earlier versions retain their original MIT rights. See [usage and commercial licensing](COMMERCIAL_LICENSE.md#english).
 
@@ -74,7 +74,7 @@ The product targets **Ubuntu GNOME desktops**. The current release has been veri
 2. In the download directory, run:
 
    ```bash
-   sudo apt install ./vibe-monitor_0.39.0_all.deb
+   sudo apt install ./vibe-monitor_0.39.1_all.deb
    ```
 
 3. Open **Vibe Monitor** from the application menu, then open the top-bar icon → **Settings / 设置…**.
@@ -132,6 +132,8 @@ Do not commit or share your configuration, webhooks, app secrets, or account-sta
 
 ## Diagnosing an incorrect status
 
+If the icon disagrees with the menu, click **立即刷新** (Refresh now). This rereads the daemon state and requests the current icon again even if the state has not changed. It also refreshes both quota views. If the menu still shows a pending action, respond in the original AI client. **清除错误状态** (Clear errors) only acknowledges failed sessions.
+
 Starting with 0.39.0, local diagnostics are recorded automatically in `~/.local/state/vibe-monitor/diagnostics/status.log`. A custom `VIBE_MONITOR_STATE_DIR` or `XDG_STATE_HOME` moves the log with the state directory.
 
 - Records hook receipt/delivery, accepted or rejected state updates with reasons, and the status requested by the indicator.
@@ -139,7 +141,7 @@ Starting with 0.39.0, local diagnostics are recorded automatically in `~/.local/
 - Each file is limited to 2 MiB, with three backups (`.1` newest, `.3` oldest): about 8 MiB total. Retention depends on activity, not a fixed number of days.
 - The directory uses `0700` and files use `0600`. Sessions use hashed references. Logs exclude conversation text, tool arguments, project paths, account emails, tokens and webhooks, and are never uploaded automatically.
 
-If an active AI appears blue again, note the time and click **立即刷新** once, then inspect this file and its backups. Only events after upgrading are available. `display_requested` means the indicator requested an icon, not proof of the pixels GNOME rendered. If the file cannot be written, the error type is reported to the system journal and monitoring continues.
+If the icon still looks wrong, note the time and inspect this file and its backups. A `display_requested` entry records the icon request. It cannot confirm the pixels GNOME rendered. If the file cannot be written, the error type is reported to the system journal and monitoring continues.
 
 ## How it works
 
@@ -166,7 +168,7 @@ PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v
 
 Run `.venv/bin/vibe-monitor daemon` and `.venv/bin/vibe-monitor indicator` in separate terminals. Avoid running duplicate instances alongside the installed services.
 
-For a Debian build, install the dependencies listed in `packaging/ubuntu-build-packages.txt`, then run `dpkg-buildpackage -us -uc -b`. The local 0.39.0 package archive includes `VALIDATION.txt`, distinguishing source tests, isolated package checks and local installation status.
+For a Debian build, install the dependencies listed in `packaging/ubuntu-build-packages.txt`, then run `dpkg-buildpackage -us -uc -b`. The local package archive includes `VALIDATION.txt`, distinguishing source tests, isolated package checks and local installation status.
 
 ## History and licenses
 

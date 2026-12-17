@@ -107,9 +107,10 @@ def presentation_for_state(state: MonitorState | str) -> StatePresentation:
     return STATE_PRESENTATIONS[coerce_monitor_state(state)]
 
 
-def icon_path_for_state(state: MonitorState | str) -> Path:
+def icon_path_for_state(state: MonitorState | str, *, alternate: bool = False) -> Path:
     presentation = presentation_for_state(state)
-    return _ASSET_DIRECTORY / f"{presentation.icon_name}.svg"
+    prefix = "refresh-" if alternate else ""
+    return _ASSET_DIRECTORY / f"{prefix}{presentation.icon_name}.svg"
 
 
 def format_snapshot_details(snapshot: Mapping[str, Any]) -> str:
@@ -260,6 +261,8 @@ def _clear_error_state() -> None:
 class IndicatorController:
     """Own the AppIndicator and periodically mirror the daemon snapshot."""
 
+    _alternate_icon = False
+
     def __init__(
         self,
         *,
@@ -283,9 +286,10 @@ class IndicatorController:
         self._diagnostic_display_at = 0.0
 
         missing_assets = [
-            str(icon_path_for_state(state))
+            str(path)
             for state in MonitorState
-            if not icon_path_for_state(state).is_file()
+            for path in (icon_path_for_state(state), icon_path_for_state(state, alternate=True))
+            if not path.is_file()
         ]
         if missing_assets:
             raise IndicatorDependencyError(
@@ -340,6 +344,12 @@ class IndicatorController:
             self._codex_usage.close()
             self._antigravity_usage.close()
 
+    def _set_icon(self, state: MonitorState) -> None:
+        self._indicator.set_icon_full(
+            str(icon_path_for_state(state, alternate=self._alternate_icon)),
+            STATE_PRESENTATIONS[state].accessible_description,
+        )
+
     def poll_once(self) -> None:
         try:
             self._demo_state = self._demo_state_provider()
@@ -362,10 +372,7 @@ class IndicatorController:
 
         state = state_from_snapshot(snapshot)
         presentation = STATE_PRESENTATIONS[state]
-        self._indicator.set_icon_full(
-            str(icon_path_for_state(state)),
-            presentation.accessible_description,
-        )
+        self._set_icon(state)
         provider_label = format_active_provider_label(snapshot)
         self._indicator.set_label(provider_label, _INDICATOR_LABEL_GUIDE)
         status_label = f"状态：{presentation.label}"
@@ -376,11 +383,7 @@ class IndicatorController:
         self._record_display(state, snapshot, mode="live")
 
     def _apply_error(self, message: str, *, error: BaseException | None = None) -> None:
-        presentation = STATE_PRESENTATIONS[MonitorState.ERROR]
-        self._indicator.set_icon_full(
-            str(icon_path_for_state(MonitorState.ERROR)),
-            presentation.accessible_description,
-        )
+        self._set_icon(MonitorState.ERROR)
         self._indicator.set_label("服务异常", _INDICATOR_LABEL_GUIDE)
         self._status_item.set_label("状态：本地服务不可用")
         self._details_item.set_label(message)
@@ -396,7 +399,8 @@ class IndicatorController:
         if (details != getattr(self, "_last_diagnostic_display", None)
                 or now - getattr(self, "_diagnostic_display_at", 0.0) >= 60):
             record_diagnostic("indicator", "display_requested", snapshot=snapshot,
-                              display_state=state, mode=mode, error=error)
+                              display_state=state, mode=mode, error=error,
+                              alternate_icon=self._alternate_icon)
             self._last_diagnostic_display = details
             self._diagnostic_display_at = now
 
@@ -408,9 +412,12 @@ class IndicatorController:
         record_diagnostic("indicator", "manual_refresh")
         self._last_diagnostic_display = None
         self._set_demo_state(None)
+        # Ayatana suppresses NewIcon for an unchanged path. Switch between two
+        # names for the same SVG and keep that name stable on subsequent polls.
+        self._alternate_icon = not self._alternate_icon
+        self.poll_once()
         self._codex_usage.refresh()
         self._antigravity_usage.refresh()
-        self.poll_once()
 
     def _on_clear_errors(self, _item: Any) -> None:
         record_diagnostic("indicator", "manual_clear_errors")
@@ -437,10 +444,7 @@ class IndicatorController:
 
     def _apply_demo_state(self, state: MonitorState) -> None:
         presentation = STATE_PRESENTATIONS[state]
-        self._indicator.set_icon_full(
-            str(icon_path_for_state(state)),
-            presentation.accessible_description,
-        )
+        self._set_icon(state)
         self._indicator.set_label("演示", _INDICATOR_LABEL_GUIDE)
         self._status_item.set_label(f"演示：{presentation.label}")
         self._details_item.set_label("状态演示")
