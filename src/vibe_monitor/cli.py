@@ -196,14 +196,18 @@ def _handle_hook(
             and payload.get("hook_event_name")
             and "transcript_path" in payload
             and payload["transcript_path"] is None
-            and _linux_codex_hook_is_app_server()
         ):
-            # Desktop background turns (including ambient suggestion checks)
-            # are ephemeral and explicitly have no transcript. Ignore their
-            # entire lifecycle before status delivery, not just their Stop
-            # message. Missing fields in older hooks are not this signal.
-            record_diagnostic("hook", "ignored", reason="ephemeral", **context)
-            return 0
+            # Memory consolidation also runs under the CLI and can finish
+            # without a Stop hook. Ignore it before the first state update.
+            cwd = payload.get("cwd")
+            codex_home = os.environ.get("CODEX_HOME") or Path.home() / ".codex"
+            memory_root = Path(codex_home) / "memories"
+            if isinstance(cwd, str) and memory_root.is_absolute() and Path(cwd) == memory_root:
+                record_diagnostic("hook", "ignored", reason="codex_memory", **context)
+                return 0
+            if _linux_codex_hook_is_app_server():
+                record_diagnostic("hook", "ignored", reason="ephemeral", **context)
+                return 0
 
         if payload.get("_vibe_monitor_unsupported_host") is True:
             record_diagnostic("hook", "ignored", reason="unsupported_host", **context)

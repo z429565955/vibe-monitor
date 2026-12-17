@@ -1,3 +1,10 @@
+vibe-monitor (0.39.2) UNRELEASED; urgency=medium
+
+  * Ignore transcript-free Codex hooks in the memory consolidation directory.
+  * Record the filter reason in local diagnostics without storing paths.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Thu, 17 Dec 2026 08:57:49 +0800
+
 vibe-monitor (0.39.1) UNRELEASED; urgency=medium
 
   * Reissue the current icon on manual refresh even when the state is unchanged.

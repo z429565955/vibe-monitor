@@ -35,7 +35,7 @@ _TEXT_FIELDS = {
     "previous_state": _STATES, "current_state": _STATES, "display_state": _STATES,
     "mode": {"live", "demo", "unavailable"},
     "reason": {"older_event", "sticky_error", "duplicate_event", "ephemeral",
-               "unsupported_host", "managed_by_hermes"},
+               "codex_memory", "unsupported_host", "managed_by_hermes"},
     "termination_reason": {"NO_TOOL_CALL", "ERROR", "MAX_INVOCATIONS",
         "MAX_FORCED_INVOCATIONS", "MAX_TOKEN_BUDGET_EXCEEDED", "USER_CANCELED",
         "TERMINAL_STEP_TYPE", "TERMINAL_CUSTOM_HOOK", "INJECTED_RESPONSE",

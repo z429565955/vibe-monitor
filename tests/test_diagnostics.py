@@ -144,6 +144,20 @@ class DiagnosticTests(unittest.TestCase):
             diagnostics.record("hook", "started")
         self.assertEqual("untouched", target.read_text())
 
+    def test_codex_memory_filter_logs_reason_without_paths_or_session_id(self):
+        home = Path(self.temp.name) / "PRIVATE"
+        payload = {"hook_event_name": "PostToolUse", "session_id": "PRIVATE-session",
+                   "cwd": str(home / "memories"), "transcript_path": None}
+        with patch.dict(os.environ, {"CODEX_HOME": str(home)}), \
+             patch("sys.stdin", io.StringIO(json.dumps(payload))), \
+             patch("vibe_monitor.cli._linux_codex_hook_is_app_server", return_value=False), \
+             patch("vibe_monitor.cli.send_event") as send:
+            self.assertEqual(0, _handle_hook("codex", strict=True))
+        send.assert_not_called()
+        entry = self.entries()[-1]
+        self.assertEqual(("ignored", "codex_memory"), (entry["action"], entry["reason"]))
+        self.assertNotIn("PRIVATE", diagnostics.log_path().read_text())
+
     def test_delivery_failure_and_ignored_stop_are_visible(self):
         with patch("sys.stdin", io.StringIO('{"conversationId":"s"}')), \
              patch("vibe_monitor.cli.send_event", side_effect=TimeoutError("PRIVATE")), \

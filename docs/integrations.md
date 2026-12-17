@@ -528,12 +528,20 @@ and the payload explicitly contains `transcript_path: null`. The desktop app's
 ephemeral background checks (such as `ambient_suggestion_safety`) use this path
 and can otherwise send internal JSON as a task-completion notification. Filtering
 happens before state updates, across the full lifecycle.
-This also excludes manually created transcript-free app-server sessions. Direct
-CLI sessions, including ephemeral CLI sessions nested under the desktop app,
-remain monitored. A missing field, an inaccessible/nonexistent transcript file,
-or a JSON-looking final answer alone does not trigger filtering. No transcript
-contents or internal Codex databases are read. Unknown process ancestry keeps the
-original behavior.
+This also excludes manually created transcript-free app-server sessions.
+
+Codex can run [memory consolidation](https://github.com/openai/codex/blob/main/codex-rs/memories/write/src/phase2.rs)
+outside the desktop app. These background hooks can stop after a tool call and
+leave the indicator working indefinitely. From 0.39.2, a native Codex hook with
+an explicit `transcript_path: null` and a `cwd` equal to the absolute
+`$CODEX_HOME/memories` directory (default `~/.codex/memories`) is ignored
+regardless of ancestry. Diagnostics record `codex_memory` without the path.
+This also covers manually started transcript-free CLI tasks in that exact directory.
+Other CLI tasks, including nested ephemeral sessions, remain monitored.
+
+A missing field, an inaccessible/nonexistent transcript file, or a JSON-looking
+final answer alone does not trigger filtering. No transcript contents or
+internal Codex databases are read. There is no inactivity timeout for live tasks.
 
 Feishu's default notification timeout is 30 seconds for the combined file upload
 and message-delivery operation. Existing explicit timeout values remain in force;

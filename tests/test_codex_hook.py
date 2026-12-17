@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import unittest
 from contextlib import redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 from vibe_monitor.cli import _handle_hook, _linux_codex_hook_is_app_server
@@ -43,6 +45,38 @@ class CodexHookTests(unittest.TestCase):
                 })
                 send.assert_not_called()
 
+    def test_memory_consolidation_is_ignored_even_outside_app_server(self):
+        with patch.dict(os.environ, {"CODEX_HOME": ""}):
+            for name in (
+                "SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest",
+                "PostToolUse", "Stop", "Interrupt", "SessionEnd",
+            ):
+                with self.subTest(event=name):
+                    send = self._run_hook({
+                        "hook_event_name": name, "session_id": "internal",
+                        "cwd": str(Path.home() / ".codex" / "memories"),
+                        "transcript_path": None,
+                    }, app_server=False)
+                    send.assert_not_called()
+
+    def test_cli_memory_filter_requires_exact_root_and_explicit_null_transcript(self):
+        home = Path.home() / "other-codex"
+        root = home / "memories"
+        with patch.dict(os.environ, {"CODEX_HOME": str(home)}):
+            for cwd, fields in (
+                (root, {}),
+                (root, {"transcript_path": "/not-present/rollout.jsonl"}),
+                (root / "project", {"transcript_path": None}),
+                (Path.home() / ".codex" / "memories", {"transcript_path": None}),
+                ("memories", {"transcript_path": None}),
+            ):
+                with self.subTest(cwd=cwd, fields=fields):
+                    send = self._run_hook({
+                        "hook_event_name": "UserPromptSubmit", "session_id": "user",
+                        "cwd": str(cwd), **fields,
+                    }, app_server=False)
+                    send.assert_called_once()
+                    self.assertEqual("run_started", send.call_args.args[0]["event_type"])
 
     def test_persistent_app_server_keeps_json_completion_even_if_file_absent(self):
         send = self._run_hook({

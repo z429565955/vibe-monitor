@@ -4,6 +4,14 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.39.2 — 2026-12-17
+
+- 修复 Codex 后台整理记忆时，顶栏可能一直显示“工作中”的问题。只在临时任务明确没有会话记录且位于 Codex 记忆根目录时应用这项新过滤。
+- 本机诊断日志用 `codex_memory` 标记这类事件，省略目录和对话内容。正常长任务没有新增超时限制。
+
+- Ignore transcript-free Codex hooks in the exact memory directory so background consolidation cannot leave the indicator working after its last tool call.
+- Record the reason as `codex_memory` without paths or conversation text. Long-running tasks keep their existing behavior.
+
 ## 0.39.1 — 2026-12-14
 
 - 修复状态未变时“立即刷新”无法触发顶栏图标更新的问题。现在每次点击都会按最新状态重新请求图标，并继续刷新 Codex 和 Gemini 额度。
