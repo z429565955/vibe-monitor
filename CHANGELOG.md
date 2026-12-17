@@ -4,6 +4,16 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.39.0 — 2026-12-09
+
+- 增加本地状态诊断日志，串联 Hook 接收/投递、后台判定与顶栏显示请求，帮助定位工作中却显示蓝色等问题；未将此前误报宣称为已修复。
+- 记录手动刷新、清除错误、事件拒绝原因和一分钟显示心跳，时间为 UTC+8；会话使用散列代号，不写入对话、工具参数、项目路径或账户凭据。
+- 日志最多约 8 MiB，自动轮转，私有权限与并发写入保护；日志失败不阻断 Hook 或状态监控。
+
+- Add local diagnostics connecting hook receipt/delivery, daemon decisions and indicator display requests to investigate incorrect status colors. The earlier intermittent blue status is not claimed fixed.
+- Record manual refresh, error clearing, event rejection reasons and a one-minute display heartbeat, using UTC+8 timestamps and hashed session references without conversation text, tool arguments, project paths or credentials.
+- Bound logs to about 8 MiB with rotation, private permissions and concurrent-writer protection. Logging failures do not stop hooks or status monitoring.
+
 ## 2026-12-09 — 源码可用与商业授权 / Source-available and commercial licensing
 
 - 主分支采用 Vibe Monitor Source-Available License 1.0：个人和公司内部使用免费，转售或收费集成需另行购买商业授权；免费分享与修改保留许可及版权声明。

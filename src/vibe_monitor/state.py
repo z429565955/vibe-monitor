@@ -53,6 +53,7 @@ class ApplyResult:
     previous_state: MonitorState | None
     current_state: MonitorState
     notification_required: bool
+    rejection_reason: str | None = None
 
 
 class StateEngine:
@@ -78,6 +79,7 @@ class StateEngine:
                 previous_state=previous_state,
                 current_state=previous_state,
                 notification_required=False,
+                rejection_reason="older_event",
             )
 
         # A generic SessionEnd/idle hook describes process lifecycle, not
@@ -94,6 +96,7 @@ class StateEngine:
                 previous_state=previous_state,
                 current_state=previous_state,
                 notification_required=False,
+                rejection_reason="sticky_error",
             )
 
         if event.dedupe_key in self._seen:
@@ -103,6 +106,7 @@ class StateEngine:
                 previous_state=previous_state,
                 current_state=previous_state or MonitorState.IDLE,
                 notification_required=False,
+                rejection_reason="duplicate_event",
             )
 
         self._remember(event.dedupe_key)

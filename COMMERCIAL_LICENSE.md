@@ -33,7 +33,7 @@ Vibe Monitor 采用 **Vibe Monitor Source-Available License 1.0**：个人及公
 
 **已发布的 `v0.34.4`–`v0.38.0` 标签、安装包和变更前的主分支历史继续按其原许可提供。**原已按 MIT 授权的代码仍可依 MIT 使用、修改、分发和商用，即使同样的代码保留在新快照中也不例外。原始许可见 [历史 MIT 文本](docs/legacy-mit-license.txt)。更换本文件、删除旧下载或给相同代码改版本号，都不能收回已有的 MIT 授权。
 
-本次仅变更源码仓库的许可、说明与打包元数据，没有发布新的应用安装包。最新归档应用版本仍是 **0.38.0**，其原有 MIT 授权不变。
+许可调整当时只涉及源码仓库、说明与打包元数据。后续 **0.39.0** 安装包携带当前源码可用许可；已归档 **0.38.0** 的原有 MIT 授权不变。
 
 内置 Lark Channel SDK 保持 [MIT 许可](vendor/lark-channel-sdk/LICENSE)，其中 Protocol Buffers 保持 [BSD-3-Clause 许可及声明](vendor/lark-channel-sdk/THIRD_PARTY_NOTICES.md)。其他独立依赖也保留各自许可。新条款不覆盖这些独立授权。
 
@@ -68,6 +68,6 @@ This license was introduced on **2026-12-09** for main-branch snapshots and late
 
 **The published `v0.34.4`–`v0.38.0` tags, installers, and earlier main-branch history retain their original licenses.** Code already licensed under MIT can still be used, modified, distributed, and used commercially under MIT, even where the same code is retained in a later snapshot. See the [original MIT text](docs/legacy-mit-license.txt). Replacing a license file, removing old downloads, or renumbering unchanged code does not revoke those rights.
 
-This change updates repository licensing, documentation, and packaging metadata only; it does not publish a new application installer. The latest archived application remains **0.38.0**, with its original MIT license.
+The initial licensing change affected repository licensing, documentation and packaging metadata only. The subsequent **0.39.0** package carries the current source-available license; archived **0.38.0** retains its original MIT license.
 
 The bundled Lark Channel SDK retains its [MIT license](vendor/lark-channel-sdk/LICENSE); its Protocol Buffers runtime retains its [BSD-3-Clause license and notices](vendor/lark-channel-sdk/THIRD_PARTY_NOTICES.md). Other independent dependencies retain their own licenses. This license does not override those separate grants.

@@ -141,6 +141,24 @@ tools to access the service with Antigravity OAuth. Using the documented local
 customization interface is the supported technical route identified here, not a
 blanket compliance guarantee for other implementations or quota circumvention.
 
+## Local status diagnostics (0.39.0)
+
+The hook CLI, daemon and indicator append allowlisted status metadata to
+`~/.local/state/vibe-monitor/diagnostics/status.log` (or the configured state
+directory). Match hashed session references and UTC+8 timestamps across
+`hook/received`, `hook/normalized`, `hook/delivered`, `daemon/event_applied`
+and `indicator/display_requested`. Hook failures record the exception type;
+ignored hooks and rejected state events retain their reason. Antigravity
+receipt records also retain valid invocation/execution/step numbers,
+`fullyIdle` and recognized termination reasons, excluding tool arguments.
+
+Indicator records are emitted on changes, manual refresh/error clearing and
+once per minute while unchanged. They describe the requested icon, not an
+independent observation of GNOME rendering. Files rotate at 2 MiB with three
+backups; concurrent local writers share a bounded lock. If logging fails or
+the lock remains busy for 50 ms, a warning goes to stderr/the journal and
+monitoring continues. Hook stdout remains empty. No diagnostic upload occurs.
+
 ## Normalized semantics
 
 | Normalized event | Meaning | Status color |

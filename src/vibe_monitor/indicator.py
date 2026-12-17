@@ -14,9 +14,11 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 from typing import Any
 
 from .demo import read_demo_state, set_demo_state
+from .diagnostics import record as record_diagnostic, snapshot_fields
 from .codex_usage_menu import CodexUsageMenu
 from .antigravity_usage_menu import AntigravityUsageMenu
 from .model import MonitorState
@@ -277,6 +279,8 @@ class IndicatorController:
         self._demo_state_setter = demo_state_setter
         self._demo_state: MonitorState | None = demo_state_provider()
         self._settings_window: Any | None = None
+        self._last_diagnostic_display: dict[str, Any] | None = None
+        self._diagnostic_display_at = 0.0
 
         missing_assets = [
             str(icon_path_for_state(state))
@@ -325,6 +329,7 @@ class IndicatorController:
         self._indicator.set_menu(self._menu)
 
     def start(self) -> None:
+        record_diagnostic("indicator", "started")
         self.poll_once()
         self._codex_usage.start()
         self._antigravity_usage.start()
@@ -352,7 +357,7 @@ class IndicatorController:
                 raise TypeError("快照不是映射类型")
         except Exception as exc:  # Keep the panel alive while the daemon restarts.
             message = " ".join(str(exc).split()) or exc.__class__.__name__
-            self._apply_error(f"本地服务不可用：{message[:180]}")
+            self._apply_error(f"本地服务不可用：{message[:180]}", error=exc)
             return
 
         state = state_from_snapshot(snapshot)
@@ -368,8 +373,9 @@ class IndicatorController:
             status_label += f" · {provider_label}"
         self._status_item.set_label(status_label)
         self._details_item.set_label(format_snapshot_details(snapshot))
+        self._record_display(state, snapshot, mode="live")
 
-    def _apply_error(self, message: str) -> None:
+    def _apply_error(self, message: str, *, error: BaseException | None = None) -> None:
         presentation = STATE_PRESENTATIONS[MonitorState.ERROR]
         self._indicator.set_icon_full(
             str(icon_path_for_state(MonitorState.ERROR)),
@@ -378,24 +384,43 @@ class IndicatorController:
         self._indicator.set_label("服务异常", _INDICATOR_LABEL_GUIDE)
         self._status_item.set_label("状态：本地服务不可用")
         self._details_item.set_label(message)
+        self._record_display(MonitorState.ERROR, {}, mode="unavailable", error=error)
+
+    def _record_display(
+        self, state: MonitorState, snapshot: Mapping[str, Any], *, mode: str,
+        error: BaseException | None = None,
+    ) -> None:
+        details = {**snapshot_fields(snapshot), "display_state": state, "mode": mode,
+                   "error_type": type(error).__name__ if error is not None else None}
+        now = time.monotonic()
+        if (details != getattr(self, "_last_diagnostic_display", None)
+                or now - getattr(self, "_diagnostic_display_at", 0.0) >= 60):
+            record_diagnostic("indicator", "display_requested", snapshot=snapshot,
+                              display_state=state, mode=mode, error=error)
+            self._last_diagnostic_display = details
+            self._diagnostic_display_at = now
 
     def _poll_callback(self) -> bool:
         self.poll_once()
         return True
 
     def _on_refresh(self, _item: Any) -> None:
+        record_diagnostic("indicator", "manual_refresh")
+        self._last_diagnostic_display = None
         self._set_demo_state(None)
         self._codex_usage.refresh()
         self._antigravity_usage.refresh()
         self.poll_once()
 
     def _on_clear_errors(self, _item: Any) -> None:
+        record_diagnostic("indicator", "manual_clear_errors")
+        self._last_diagnostic_display = None
         self._set_demo_state(None)
         try:
             _clear_error_state()
         except Exception as exc:
             message = " ".join(str(exc).split()) or exc.__class__.__name__
-            self._apply_error(f"无法清除错误状态：{message[:180]}")
+            self._apply_error(f"无法清除错误状态：{message[:180]}", error=exc)
             return
         self.poll_once()
 
@@ -419,6 +444,7 @@ class IndicatorController:
         self._indicator.set_label("演示", _INDICATOR_LABEL_GUIDE)
         self._status_item.set_label(f"演示：{presentation.label}")
         self._details_item.set_label("状态演示")
+        self._record_display(state, {}, mode="demo")
 
 
     def _on_settings(self, _item: Any) -> None:

@@ -12,6 +12,7 @@ from typing import Any, Sequence
 
 from .config import example_config, load_config
 from .daemon import serve
+from .diagnostics import record as record_diagnostic
 from .model import AgentEvent, Confidence, EventType
 from .paths import config_file
 from .transport import (
@@ -165,6 +166,8 @@ def _handle_hook(
     strict: bool,
     event_name: str | None = None,
 ) -> int:
+    context: dict[str, Any] = {"provider": provider, "source_event": event_name}
+    record_diagnostic("hook", "started", **context)
     try:
         payload = json.load(sys.stdin)
         if not isinstance(payload, dict):
@@ -175,6 +178,17 @@ def _handle_hook(
             payload["hook_event_name"] = event_name
         elif event_name:
             raise ValueError("--event is only supported for Antigravity hooks")
+        context.update(
+            source_event=payload.get("hook_event_name", payload.get("type")),
+            session_id=payload.get("conversationId") or payload.get("session_id") or payload.get("conversation_id"),
+        )
+        if provider == "antigravity":
+            context.update(
+                fully_idle=payload.get("fullyIdle"), termination_reason=payload.get("terminationReason"),
+                invocation=payload.get("invocationNum"), execution=payload.get("executionNum"),
+                step=payload.get("stepIdx"),
+            )
+        record_diagnostic("hook", "received", **context)
         provider, payload = _enrich_hook_payload(provider, payload)
 
         if (
@@ -188,15 +202,18 @@ def _handle_hook(
             # are ephemeral and explicitly have no transcript. Ignore their
             # entire lifecycle before status delivery, not just their Stop
             # message. Missing fields in older hooks are not this signal.
+            record_diagnostic("hook", "ignored", reason="ephemeral", **context)
             return 0
 
         if payload.get("_vibe_monitor_unsupported_host") is True:
+            record_diagnostic("hook", "ignored", reason="unsupported_host", **context)
             return 0
 
         if payload.get("_vibe_monitor_managed_by_hermes") is True:
             # Hermes has its own observer hooks for the outer turn. A nested
             # Claude CLI inherits the user's Claude hooks, but publishing that
             # duplicate lifecycle can leave a misleading sticky Claude error.
+            record_diagnostic("hook", "ignored", reason="managed_by_hermes", **context)
             return 0
 
         if provider == "claude":
@@ -209,11 +226,17 @@ def _handle_hook(
         from .integrations import normalize_hook
 
         events = normalize_hook(provider, payload)
+        record_diagnostic("hook", "normalized", events=len(events), **context)
         for event in events:
-            send_event(event.to_dict(), timeout=0.75)
+            response = send_event(event.to_dict(), timeout=0.75)
+            record_diagnostic(
+                "hook", "delivered", event=event,
+                accepted=response.get("accepted") if isinstance(response, Mapping) else None,
+            )
 
         return 0
     except Exception as error:
+        record_diagnostic("hook", "failed", error=error, **context)
         print(f"vibe-monitor hook warning: {error}", file=sys.stderr)
         return 1 if strict else 0
 

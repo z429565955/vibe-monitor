@@ -1,4 +1,4 @@
-.TH VIBE-MONITOR 1 "December 2026" "vibe-monitor 0.38.0" "User Commands"
+.TH VIBE-MONITOR 1 "December 2026" "vibe-monitor 0.39.0" "User Commands"
 .SH NAME
 vibe-monitor \- monitor local AI coding agent status
 .SH SYNOPSIS
@@ -109,6 +109,14 @@ Cursor user-level Hook configuration containing incrementally merged observers.
 .TP
 .I ~/.local/state/vibe-monitor/state.json
 Minimal same-boot recovery state.
+.TP
+.I ~/.local/state/vibe-monitor/diagnostics/status.log
+Local UTC+8 status diagnostics: hook receipt/delivery, daemon decisions and
+indicator display requests, plus manual refresh and error-clearing actions.
+Two MiB per file with three backups; directory mode 0700, files 0600.
+Uses hashed session references; excludes conversation text, tool arguments,
+project paths, account emails, tokens and webhooks. Never uploaded automatically.
+Custom state-directory environment variables also apply to diagnostics.
 .TP
 .I $XDG_RUNTIME_DIR/vibe-monitor/monitor.sock
 Default per-user Unix socket.

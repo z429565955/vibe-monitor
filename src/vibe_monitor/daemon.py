@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping
 
 from .config import AppConfig, load_config
+from .diagnostics import record as record_diagnostic
 from .model import AgentEvent, EventType, REPLY_EVENTS
 from .notifiers.base import NotificationError
 from .state import StateEngine
@@ -454,6 +455,7 @@ class MonitorService:
                 snapshot = self._engine.snapshot()
                 if cleared_keys and self._persistence is not None:
                     self._persistence.submit(snapshot)
+                record_diagnostic("daemon", "errors_cleared", cleared=len(cleared_keys), snapshot=snapshot)
             return {
                 "ok": True,
                 "cleared": len(cleared_keys),
@@ -475,6 +477,12 @@ class MonitorService:
                         notification_required=result.notification_required,
                     )
                 snapshot = self._engine.snapshot()
+                record_diagnostic(
+                    "daemon", "event_applied", event=event, snapshot=snapshot,
+                    accepted=result.accepted, state_changed=result.state_changed,
+                    previous_state=result.previous_state, current_state=result.current_state,
+                    reason=result.rejection_reason,
+                )
                 if (
                     result.accepted
                     and self._persistence is not None
@@ -611,6 +619,7 @@ def serve(
     restore_signal_handlers = _install_termination_handlers(server)
     try:
         dispatcher.start()
+        record_diagnostic("daemon", "started", snapshot=engine.snapshot())
         LOGGER.info("vibe-monitor listening on %s", target.display())
         server.serve_forever(poll_interval=0.25)
     finally:
@@ -619,6 +628,7 @@ def serve(
         # closing their state/notification destinations.
         server.server_close()
         state_closed = service.close()
+        record_diagnostic("daemon", "stopped")
         notifications_closed = dispatcher.close()
         if target.kind == "unix" and target.path:
             _unlink_owned_socket(

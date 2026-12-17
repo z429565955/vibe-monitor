@@ -1,3 +1,10 @@
+vibe-monitor (0.39.0) UNRELEASED; urgency=medium
+
+  * Add private rotating status diagnostics for hooks, daemon and indicator.
+  * Record manual refresh, rejected events and display heartbeats in UTC+8.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 09 Dec 2026 15:26:21 +0800
+
 vibe-monitor (0.38.0) UNRELEASED; urgency=medium
 
   * Add persistent Gemini account ordering with move up/down controls.
