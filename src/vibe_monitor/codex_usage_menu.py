@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 import threading
 from typing import Any
 
@@ -11,7 +12,7 @@ from .codex_usage import (
 )
 
 
-from .quota_widgets import _PANEL_CSS, add_windows, is_five_hour_label
+from .quota_widgets import _PANEL_CSS, account_actions, add_windows, is_five_hour_label
 from .quota_preferences import read_hidden, save_hidden
 
 
@@ -33,6 +34,7 @@ class CodexUsageMenu:
         self._names: dict[int, str] = {}
         self._name_errors: dict[int, str] = {}
         self._hidden: set[int] = set()
+        self._expanded: set[int] = set()
         self._visibility_errors: dict[int, str] = {}
         self._slots: list[int] = []
         self._accounts_error: str | None = None
@@ -41,6 +43,7 @@ class CodexUsageMenu:
         self._delete_dialog: Any = None
         self._closed = False
         self._timer: int | None = None
+        self._progress_timer: int | None = None
         self._sync_slots()
         self._render()
 
@@ -148,7 +151,7 @@ class CodexUsageMenu:
     def _name(self, slot: int) -> str:
         return self._names.get(slot) or f"账户 {slot}"
 
-    def _slot_lines(self, slot: int) -> tuple[str, ...]:
+    def _slot_lines(self, slot: int, *, include_windows: bool = True) -> tuple[str, ...]:
         snapshot = self._snapshots.get(slot)
         identities = [s.account_id for s in self._snapshots.values() if s.account_id]
         lines = []
@@ -168,7 +171,11 @@ class CodexUsageMenu:
         elif snapshot:
             if snapshot.account_id and identities.count(snapshot.account_id) > 1:
                 lines.append("注意：与另一个位置登录了相同账户")
-            lines.extend(snapshot.lines)
+            window_lines = {window.line for window in snapshot.windows}
+            lines.extend(line for line in snapshot.lines if line not in window_lines)
+            if include_windows and "官方当前不允许使用套餐内额度" not in snapshot.lines:
+                for window in snapshot.windows:
+                    lines.extend(window.detail_lines(self._now))
             lines.append(snapshot.fetched_at.astimezone(QUOTA_TIMEZONE).strftime("更新：%m-%d %H:%M:%S %Z"))
         else:
             lines.append("未登录")
@@ -184,15 +191,20 @@ class CodexUsageMenu:
             return "等待更新…"
         if "官方当前不允许使用套餐内额度" in snapshot.lines:
             return "套餐额度当前不可用"
-        available = [line for line in snapshot.lines if "：剩余" in line]
-        five_hour = [line for line in available if is_five_hour_label(line.split("：", 1)[0])]
         quotas = []
-        for line in five_hour or available:
-            # Preserve the actual window when no five-hour quota is provided.
-            quota, separator, _reset = line.rpartition(" · ")
-            quota = quota if separator else line
-            quotas.append(quota.replace("：剩余额度未知", "额度未知")
-                          .replace("：剩余 ", "剩余 "))
+        five_hour = [w for w in snapshot.windows if is_five_hour_label(w.label)]
+        for window in five_hour or snapshot.windows:
+            period = window.label.replace("5 小时", "5h") if is_five_hour_label(window.label) else window.label
+            progress = window.progress(self._now)
+            quotas.append(f"{period} {progress.summary(compact=True) if progress else window.value_text}")
+        if not snapshot.windows:
+            available = [line for line in snapshot.lines if "：剩余" in line]
+            primary = [line for line in available if is_five_hour_label(line.split("：", 1)[0])]
+            for line in primary or available:
+                quota, separator, _reset = line.rpartition(" · ")
+                quota = quota if separator else line
+                quotas.append(quota.replace("：剩余额度未知", "额度未知")
+                              .replace("：剩余 ", "剩余 "))
         summary = " / ".join(quotas) or "额度未知"
         if snapshot.account_id and sum(
             other.account_id == snapshot.account_id for other in self._snapshots.values()
@@ -201,6 +213,7 @@ class CodexUsageMenu:
         return summary
 
     def _render(self) -> None:
+        self._now = datetime.now(QUOTA_TIMEZONE)
         Gtk = self.Gtk
         for item in self._items:
             self.menu.remove(item)
@@ -295,6 +308,7 @@ class CodexUsageMenu:
                 panel.pack_start(self._panel_label(message), False, False, 0)
         if not self._slots and not self._accounts_error:
             panel.pack_start(self._panel_label("还没有账户，点击“添加账户”开始查看额度。"), False, False, 12)
+        self._expanded.intersection_update(self._slots)
         for index, slot in enumerate(self._slots):
             snapshot = self._snapshots.get(slot)
             card = self._style(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8), "quota-card")
@@ -302,20 +316,21 @@ class CodexUsageMenu:
             header = Gtk.Box(spacing=10)
             card.pack_start(header, False, False, 0)
             name = self._panel_label(self._name(slot), "quota-title")
-            name.set_max_width_chars(20)
-            name.set_hexpand(True)
-            header.pack_start(name, True, True, 0)
+            name.set_max_width_chars(16)
+            header.pack_start(name, False, False, 0)
             plan = self._panel_label(snapshot.plan_label if snapshot else "套餐未知", "quota-plan")
             plan.set_valign(Gtk.Align.CENTER)
-            header.pack_start(plan, False, False, 0)
+            plan.set_halign(Gtk.Align.START)
+            header.pack_start(plan, True, True, 0)
             for step, label in ((-1, "↑ 上移"), (1, "↓ 下移")):
                 move = Gtk.Button(label=label)
+                move.set_no_show_all(len(self._slots) == 1)
                 move.set_sensitive(0 <= index + step < len(self._slots)
                                    and self._dialog is None and self._logging_in is None
                                    and self._delete_dialog is None)
                 move.connect("clicked", self._move, slot, step)
                 header.pack_start(move, False, False, 0)
-            actions = Gtk.Box(spacing=8)
+            actions = account_actions(header, Gtk, self._panel_css, self._expanded, slot)
             card.pack_start(actions, False, False, 0)
             rename = Gtk.Button(label="重命名…")
             rename.set_sensitive(self._delete_dialog is None)
@@ -345,13 +360,10 @@ class CodexUsageMenu:
                     identity.pack_end(self._panel_label(updated, "quota-caption"), False, False, 0)
                 card.pack_start(identity, False, False, 0)
             windows = snapshot.windows if available else ()
-            add_windows(card, windows, Gtk, self._panel_css)
+            add_windows(card, windows, Gtk, self._panel_css, self._now)
 
-            quota_text = {window.line for window in windows}
-            for line in self._slot_lines(slot):
-                if line in quota_text or line == updated:
-                    continue
-                if not available and snapshot and line in {w.line for w in snapshot.windows}:
+            for line in self._slot_lines(slot, include_windows=False):
+                if line == updated:
                     continue
                 card.pack_start(self._panel_label(line, "quota-caption"), False, False, 0)
         panel.show_all()
@@ -435,6 +447,15 @@ class CodexUsageMenu:
     def start(self) -> None:
         self.refresh()
         self._timer = self.GLib.timeout_add_seconds(3600, self.refresh)
+        self._progress_timer = self.GLib.timeout_add_seconds(60, self._update_progress)
+
+    def _update_progress(self) -> bool:
+        # Move the time marker locally without querying Codex again.
+        if self._closed:
+            return False
+        if self._snapshots:
+            self._render()
+        return True
 
     def _delete(self, _item: Any, slot: int) -> None:
         if self._delete_dialog is not None:
@@ -602,6 +623,8 @@ class CodexUsageMenu:
         self._closed = True
         if self._timer is not None:
             self.GLib.source_remove(self._timer)
+        if self._progress_timer is not None:
+            self.GLib.source_remove(self._progress_timer)
         for event in self._busy.values():
             event.set()
         if self._dialog is not None:

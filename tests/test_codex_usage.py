@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -27,6 +27,33 @@ def saved_account(slot):
 
 
 class QuotaDataTests(unittest.TestCase):
+    def test_expected_use_comes_from_elapsed_time_and_official_duration(self):
+        now = datetime(2026, 12, 21, 2, tzinfo=timezone.utc)
+        for minutes, left, actual, expected, difference in (
+            (300, 180, 55, 40, "超出预计 15 个百分点"),
+            (10080, 5040, 37, 50, "低于预计 13 个百分点"),
+            (900, 675, 25, 25, "与预计一致"),
+            (300, 300, 0, 0, "与预计一致"),
+        ):
+            with self.subTest(minutes=minutes, left=left):
+                data = {"usedPercent": actual, "windowDurationMins": minutes,
+                        "resetsAt": (now + timedelta(minutes=left)).timestamp()}
+                window, = quota_windows({"rateLimits": {"primary": data}})
+                progress = window.progress(now)
+                self.assertEqual((expected, actual, 100-actual),
+                                 (progress.expected, progress.used, progress.remaining))
+                self.assertEqual(difference, progress.difference)
+                self.assertIn(difference, window.detail_lines(now)[1])
+
+    def test_unknown_or_out_of_range_timing_never_creates_an_estimate(self):
+        now = datetime.now(timezone.utc)
+        for minutes, left in ((None, 90), (0, 90), (300, 0), (300, -1), (300, 301), (300, None)):
+            reset = (now + timedelta(minutes=left)).timestamp() if left is not None else None
+            window, = quota_windows({"rateLimits": {"primary": {
+                "usedPercent": 17.75, "windowDurationMins": minutes, "resetsAt": reset}}})
+            self.assertIsNone(window.progress(now).expected)
+            self.assertIn("预计已用 — · 实际已用 17.75% · 剩余 82.25%", window.detail_lines(now)[0])
+
     def test_snapshot_plan_comes_only_from_official_account_field(self):
         client = object.__new__(CodexUsageClient)
         for plan, expected in ((None, None), (False, None), ("  ", None), ("pro", "pro")):
@@ -298,6 +325,12 @@ class MenuItem:
     def show_all(self): pass
     def set_hexpand(self, *_args): pass
     def set_valign(self, *_args): pass
+    def set_halign(self, *_args): pass
+    def set_no_show_all(self, value): self.no_show_all = value
+    def set_tooltip_text(self, text): self.tooltip = text
+    def set_active(self, active): self.active = active
+    def get_active(self): return self.active
+    def hide(self): pass
     def set_line_wrap(self, *_args): pass
     def set_max_width_chars(self, *_args): pass
     def get_style_context(self): return Mock()
@@ -324,6 +357,11 @@ class Box(MenuItem):
     def add(self, child): self.pack_start(child)
     def set_border_width(self, *_args): pass
     def set_spacing(self, *_args): pass
+    def set_size_request(self, *_args): pass
+
+
+class Overlay(Box):
+    def add_overlay(self, child): self.add(child)
 
 
 class Dialog(Box):
@@ -350,7 +388,9 @@ class Gtk:
     Menu=Menu
     SeparatorMenuItem=MenuItem
     Button=MenuItem
+    ToggleButton=MenuItem
     Box=Box
+    Overlay=Overlay
     Label=MenuItem
     ProgressBar=ProgressBar
     CssProvider=Mock
@@ -717,18 +757,47 @@ class QuotaMenuTests(unittest.TestCase):
         self.assertIsNot(add, reopened[0])
         self.assertTrue(reopened[0].sensitive and reopened[1].sensitive)
 
+    def test_progress_tick_moves_marker_without_fetching_or_closing_actions(self):
+        now = datetime.now(timezone.utc)
+        data = {"rateLimits": {"primary": {"windowDurationMins": 300, "usedPercent": 55,
+                                            "resetsAt": (now + timedelta(hours=3)).timestamp()}}}
+        menu = CodexUsageMenu(Gtk, None)
+        panel = menu.build_account_panel()
+        menu._snapshots[1] = UsageSnapshot("test", "a", quota_lines(data), now, "pro", quota_windows(data))
+        with patch("vibe_monitor.codex_usage_menu.datetime") as clock, patch.object(menu, "refresh") as query:
+            clock.now.return_value = now
+            menu._render()
+            self.assertIn("5h 预计已用 40% · 实际已用 55% · 余 45%", menu._items[0].label)
+            self.assertTrue(any("超出预计 15 个百分点" in line for line in menu._slot_lines(1)))
+            header, actions = panel.children[0].children[:2]
+            self.assertTrue(actions.no_show_all)
+            toggle = next(child for child in header.children if child.label == "•••")
+            toggle.set_active(True)
+            toggle.signals["toggled"][0](toggle)
+            clock.now.return_value = now + timedelta(minutes=15)
+            menu._update_progress()
+            query.assert_not_called()
+            self.assertFalse(panel.children[0].children[1].no_show_all)
+            self.assertIn("预计已用 45% · 实际已用 55%", menu._items[0].label)
+            self.assertTrue(any("超出预计 10 个百分点" in line for line in menu._slot_lines(1)))
+
     def test_initial_refresh_then_hourly_timer_and_close_cleanup(self):
         glib = Mock()
-        glib.timeout_add_seconds.return_value = 51
+        glib.timeout_add_seconds.side_effect = [51, 52]
         menu = CodexUsageMenu(Gtk, glib)
         with patch.object(menu, "refresh", return_value=True) as refresh:
             menu.start()
             refresh.assert_called_once_with()
-            glib.timeout_add_seconds.assert_called_once_with(3600, refresh)
-            self.assertTrue(glib.timeout_add_seconds.call_args.args[1]())
+            hourly, local = glib.timeout_add_seconds.call_args_list
+            self.assertEqual((3600, refresh), hourly.args)
+            self.assertEqual((60, menu._update_progress), local.args)
+            self.assertTrue(local.args[1]())
+            refresh.assert_called_once_with()
+            self.assertTrue(hourly.args[1]())
             self.assertEqual(2, refresh.call_count)
         menu.close()
-        glib.source_remove.assert_called_once_with(51)
+        self.assertEqual([(51,), (52,)], [call.args for call in glib.source_remove.call_args_list])
+        self.assertFalse(menu._update_progress())
         self.assertFalse(menu.refresh())
 
     def test_unreadable_name_is_visible_and_does_not_hide_account(self):
@@ -795,7 +864,7 @@ class QuotaMenuTests(unittest.TestCase):
 
         self.assertEqual([], bars())
         menu._finished(1, snapshot, None, False)
-        self.assertEqual([0.98], bars())
+        self.assertEqual([0.02], bars())
         self.assertIn("Pro", [w.label for w in descendants(panel)])
         menu._busy[1] = threading.Event()
         menu._render()
@@ -806,13 +875,13 @@ class QuotaMenuTests(unittest.TestCase):
         self.assertIn("请求失败", labels)
         self.assertFalse(any("98%" in label for label in labels))
         menu._finished(1, snapshot, None, False)
-        self.assertEqual([0.98], bars())
+        self.assertEqual([0.02], bars())
         panel.destroy()
         self.assertIsNone(menu._account_panel)
         self.assertFalse(menu._closed)
         menu._render()
         panel = menu.build_account_panel()
-        self.assertEqual([0.98], bars())
+        self.assertEqual([0.02], bars())
 
     def test_panel_does_not_draw_unknown_or_restricted_quota_as_available(self):
         menu = CodexUsageMenu(Gtk, None)
@@ -820,7 +889,7 @@ class QuotaMenuTests(unittest.TestCase):
         def bars(widget):
             return ([widget.fraction] if isinstance(widget, ProgressBar) else []) + [
                 v for child in getattr(widget, "children", ()) for v in bars(child)]
-        for extra, used, expected in (({}, None, []), ({}, 100, [0]), ({}, 0, [1]),
+        for extra, used, expected in (({}, None, []), ({}, 100, [1]), ({}, 0, [0]),
                                      ({"ordinaryUsageAllowed": False}, 1, [])):
             payload = {**extra, "rateLimits": {"primary": {**WEEK, "usedPercent": used}}}
             menu._finished(1, UsageSnapshot("test", "a", quota_lines(payload), datetime.now(),

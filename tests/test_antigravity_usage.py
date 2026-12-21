@@ -4,13 +4,16 @@ import io
 import json
 import os
 from pathlib import Path
+from queue import SimpleQueue
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
 from vibe_monitor.antigravity_usage import (
     account_key, account_root, collect_status_line, display_preferences_path, install_status_line, read_accounts,
-    read_account_order, read_display_preferences, save_account_order, save_display_preferences,
+    has_removed_accounts, read_account_order, read_display_preferences, refresh_current_account,
+    remove_account, save_account_order, save_display_preferences,
     status_line_problem, visibility_path,
 )
 from vibe_monitor.antigravity_usage_menu import AntigravityUsageMenu
@@ -39,6 +42,30 @@ class QuotaTestCase(unittest.TestCase):
 
 
 class AntigravityQuotaTests(QuotaTestCase):
+    def test_progress_matches_gemini_and_third_party_window_ids(self):
+        collect_status_line(self.payload(quota={
+            "gemini-5h": {"remaining_fraction": .72, "reset_in_seconds": 3*3600},
+            "gemini-weekly": {"remaining_fraction": .38, "reset_in_seconds": 84*3600},
+            "3p-5h": {"remaining_fraction": .31, "reset_in_seconds": 3600},
+            "3p-weekly": {"remaining_fraction": .2, "reset_in_seconds": 42*3600},
+        }), now=self.now)
+        with patch("vibe_monitor.antigravity_usage_menu.datetime") as clock:
+            clock.now.return_value = self.now
+            menu = AntigravityUsageMenu(Gtk, None)
+        self.assertIn("5h 预计已用 40% · 实际已用 28% · 余 72% · 周余 38%", menu._items[0].label)
+        details = [child.label for child in menu._items[0].submenu.get_children()]
+        self.assertIn("Gemini · 每周 · 预计已用 50% · 实际已用 62% · 剩余 38%", details)
+        self.assertIn("第三方模型 · 5 小时 · 预计已用 80% · 实际已用 69% · 剩余 31%", details)
+        self.assertIn("第三方模型 · 每周 · 预计已用 75% · 实际已用 80% · 剩余 20%", details)
+        def descendants(widget):
+            yield widget
+            for child in getattr(widget, "children", []):
+                yield from descendants(child)
+        widgets = list(descendants(menu.build_account_panel()))
+        self.assertEqual([.28, .62, .69, .8], [w.fraction for w in widgets if isinstance(w, Gtk.ProgressBar)])
+        self.assertIn("低于预计 12 个百分点", [w.label for w in widgets])
+        self.assertIn("超出预计 12 个百分点", [w.label for w in widgets])
+
     def test_collects_only_allowlisted_local_quota_fields(self):
         private = "PRIVATE-DO-NOT-STORE"
         data = self.payload(transcript_path=private, cwd=private, context_window={"remaining_percentage": 99},
@@ -69,6 +96,7 @@ class AntigravityQuotaTests(QuotaTestCase):
         windows = {w.label: w for w in read_accounts()[0][0].snapshot.windows}
         self.assertEqual("剩余数量 12", windows["credits"].value_text)
         self.assertEqual("暂不可用", windows["blocked"].value_text)
+        self.assertTrue(all(w.progress(self.now) is None for w in windows.values()))
 
     def test_multiple_accounts_keep_independent_snapshots_and_case_identity(self):
         collect_status_line(self.payload())
@@ -143,6 +171,203 @@ class AntigravityQuotaTests(QuotaTestCase):
             self.assertEqual('',out.getvalue());self.assertNotIn('PRIVATE',err.getvalue())
 
 
+class AntigravityRefreshTests(QuotaTestCase):
+    def setUp(self):
+        super().setUp()
+        self.key = account_key("first@example.test")
+        self.file = account_root() / f"account-{self.key}.json"
+        collect_status_line(self.payload(plan_tier="Google AI Ultra"))
+        save_display_preferences(self.key, "工作", "5x")
+        self.login = b"Signed in as FIRST@example.test (Google OAuth).\n"
+        self.usage = json.dumps({
+            "status": "SUCCESS", "response": "PRIVATE", "command": {"name": "usage", "data": {
+                "groups": [
+                    {"buckets": [{"id": "gemini-5h", "remaining_fraction": .4},
+                                 {"id": "gemini-weekly", "remaining_fraction": 0}]},
+                    {"buckets": [{"id": "3p-weekly", "disabled": True},
+                                 {"id": "3p-5h", "remaining_amount": 21}]},
+                ]
+            }}
+        }).encode()
+        self.enterContext(patch("vibe_monitor.antigravity_usage.shutil.which", return_value="/bin/agy"))
+        self.run_cli = self.enterContext(patch("vibe_monitor.antigravity_usage.subprocess.run"))
+
+    def replies(self, *outputs):
+        self.run_cli.side_effect = [subprocess.CompletedProcess([], 0, output)
+                                    if isinstance(output, bytes) else output for output in outputs]
+
+    def test_manual_refresh_only_updates_verified_account_and_keeps_tier(self):
+        collect_status_line(self.payload("other@example.test"))
+        other = account_root() / f"account-{account_key('other@example.test')}.json"
+        before = other.read_bytes()
+        self.replies(self.login, self.usage, self.login.replace(b"FIRST", b"first"))
+        self.assertEqual(self.key, refresh_current_account())
+        self.assertEqual([["/bin/agy", "login", "--status"], ["/bin/agy", "usage", "--json"],
+                          ["/bin/agy", "login", "--status"]], [c.args[0] for c in self.run_cli.call_args_list])
+        for call in self.run_cli.call_args_list:
+            self.assertEqual(subprocess.DEVNULL, call.kwargs["stdin"])
+            self.assertGreater(call.kwargs["timeout"], 0)
+        self.assertEqual(before, other.read_bytes())
+        record = json.loads(self.file.read_text())
+        self.assertNotIn("PRIVATE", self.file.read_text())
+        self.assertEqual("Google AI Ultra", record["plan"])
+        self.assertEqual(("工作", "5x"), read_display_preferences(self.key))
+        self.assertEqual([40, 0, None, None], [w["remaining"] for w in record["windows"]])
+        self.assertEqual(21, record["windows"][2]["amount"])
+        self.assertTrue(record["windows"][3]["disabled"])
+        self.replies(self.login, self.usage, self.login)
+        refresh_current_account()
+        self.assertNotEqual(record["received_at"], json.loads(self.file.read_text())["received_at"])
+
+    def test_unknown_or_changed_login_never_guesses_identity(self):
+        before = self.file.read_bytes()
+        for outputs in [(b"Signed in via API key",), (b"PRIVATE@example.test",),
+                        (self.login, self.usage, b"Signed in as other@example.test (Google OAuth).")]:
+            self.replies(*outputs)
+            with self.assertRaises(UsageError):
+                refresh_current_account()
+            self.assertEqual(before, self.file.read_bytes())
+            self.assertEqual([self.file], list(account_root().glob("account-*.json")))
+
+    def test_cli_failure_and_malformed_usage_preserve_snapshot(self):
+        before = self.file.read_bytes()
+        for output in (b"PRIVATE", b"{}", b"null", self.usage.replace(b"SUCCESS", b"ERROR"),
+                       self.usage.replace(b"gemini-weekly", b"gemini-5h"), self.usage.replace(b"0.4", b"1.4"),
+                       self.usage.replace(b'"groups":', b'"groups": [], "bad":'),
+                       subprocess.CompletedProcess([], 1, b"PRIVATE"), subprocess.TimeoutExpired("PRIVATE", 15)):
+            self.replies(self.login, output, self.login)
+            with self.assertRaises(UsageError) as error:
+                refresh_current_account()
+            self.assertNotIn("PRIVATE", str(error.exception))
+            self.assertEqual(before, self.file.read_bytes())
+        with patch("vibe_monitor.antigravity_usage.shutil.which", return_value=None):
+            with self.assertRaisesRegex(UsageError, "未找到"):
+                refresh_current_account()
+
+    def test_removal_purges_one_record_and_blocks_automatic_recreation(self):
+        others = ["second@example.test", "third@example.test"]
+        for email in others:
+            collect_status_line(self.payload(email))
+        a, b = map(account_key, others)
+        save_account_order([b, self.key, a])
+        save_hidden(visibility_path(self.key), True)
+        save_hidden(visibility_path(a), True)
+        untouched = {p: p.read_bytes() for p in account_root().iterdir() if a in p.name or b in p.name}
+        remove_account(self.key)
+        self.assertEqual((b, a), read_account_order())
+        self.assertTrue(has_removed_accounts())
+        self.assertFalse(collect_status_line(self.payload("FIRST@example.test")))
+        self.replies(self.login)
+        with self.assertRaisesRegex(UsageError, "已从列表移除"):
+            refresh_current_account()
+        self.assertEqual(1, self.run_cli.call_count)
+        self.assertEqual(untouched, {p: p.read_bytes() for p in untouched})
+        for path in (self.file, display_preferences_path(self.key), visibility_path(self.key)):
+            self.assertFalse(path.exists())
+        marker, = account_root().glob("removed-*.json")
+        self.assertEqual({"removed": True}, json.loads(marker.read_text()))
+        self.assertEqual(0o600, marker.stat().st_mode & 0o777)
+        self.replies(self.login, b"{}", self.login)
+        with self.assertRaises(UsageError):
+            refresh_current_account(restore=True)
+        self.assertTrue(has_removed_accounts())
+        self.replies(self.login, self.usage, self.login)
+        refresh_current_account(restore=True)
+        self.assertFalse(has_removed_accounts())
+        self.assertEqual(("", ""), read_display_preferences(self.key))
+        self.assertTrue(self.file.exists())
+        self.assertTrue(collect_status_line(self.payload()))
+
+    def test_late_query_cannot_recreate_a_removed_card(self):
+        def run(args, **_kwargs):
+            if args[1] == "usage":
+                remove_account(self.key)
+                return subprocess.CompletedProcess(args, 0, self.usage)
+            return subprocess.CompletedProcess(args, 0, self.login)
+        self.run_cli.side_effect = run
+        with self.assertRaisesRegex(UsageError, "已从列表移除"):
+            refresh_current_account()
+        self.assertFalse(self.file.exists())
+
+    def test_restore_rejects_different_current_account_before_request(self):
+        remove_account(self.key)
+        self.replies(b"Signed in as other@example.test (Google OAuth).")
+        with self.assertRaisesRegex(UsageError, "要重新添加"):
+            refresh_current_account(restore=True)
+        self.assertTrue(has_removed_accounts())
+        self.assertEqual(([], []), read_accounts())
+        self.assertEqual(1, self.run_cli.call_count)
+
+    def test_bad_key_symlink_and_corrupt_order_never_remove_data(self):
+        before = self.file.read_bytes()
+        with self.assertRaises(ValueError):
+            remove_account("../escape")
+        link = visibility_path(self.key)
+        link.symlink_to(self.file)
+        with self.assertRaises(UsageError):
+            remove_account(self.key)
+        link.unlink()
+        (account_root() / "display-order.json").write_text("bad")
+        with self.assertRaises(UsageError):
+            remove_account(self.key)
+        self.assertEqual(before, self.file.read_bytes())
+        self.assertEqual(("工作", "5x"), read_display_preferences(self.key))
+        self.assertFalse(has_removed_accounts())
+
+    def test_remove_dialog_requires_confirmation_even_when_hidden(self):
+        menu = AntigravityUsageMenu(Gtk, None)
+        panel = menu.build_account_panel()
+        self.assertIn("从列表移除…", [item.label for item in menu._items[0].submenu.get_children()])
+        menu._toggle_visibility(None, self.key)
+        button = next(item for row in panel.children[0].children for item in getattr(row, "children", [])
+                      if item.label == "从列表移除…")
+        callback, args = button.signals["clicked"]
+        callback(button, *args)
+        self.assertEqual(Gtk.ResponseType.CANCEL, menu._edit_dialog.default_response)
+        menu._edit_dialog.response(Gtk.ResponseType.CANCEL)
+        self.assertTrue(self.file.exists())
+        callback(button, *args)
+        with patch("vibe_monitor.antigravity_usage_menu.remove_account", side_effect=OSError("PRIVATE")):
+            menu._edit_dialog.response(Gtk.ResponseType.OK)
+        self.assertNotIn("PRIVATE", menu._edit_dialog.content.children[-1].label)
+        self.assertTrue(self.file.exists())
+        menu._edit_dialog.response(Gtk.ResponseType.OK)
+        self.assertFalse(menu._accounts)
+        self.assertFalse(self.file.exists())
+        self.run_cli.assert_not_called()
+
+    def test_only_user_actions_query_and_repeated_clicks_share_one_request(self):
+        pending = SimpleQueue()
+        glib = Mock()
+        glib.idle_add.side_effect = lambda *args: pending.put(args)
+        menu = AntigravityUsageMenu(Gtk, glib)
+        menu.refresh()
+        menu._changed_refresh()
+        menu._toggle_visibility(None, self.key)
+        menu._toggle_visibility(None, self.key)
+        self.run_cli.assert_not_called()
+        self.replies(self.login, self.usage, self.login)
+        menu.refresh_now()
+        menu.refresh_now()
+        self.assertTrue(menu._refreshing)
+        callback, *args = pending.get(timeout=3)
+        self.assertFalse(callback(*args))
+        self.assertFalse(menu._refreshing)
+        self.assertIn("5h 预计已用 — · 实际已用 60% · 余 40%", menu._items[0].label)
+        self.assertEqual(3, self.run_cli.call_count)
+        menu._changed_refresh()
+        self.assertEqual(3, self.run_cli.call_count)
+        self.replies(self.login, subprocess.TimeoutExpired("PRIVATE", 15))
+        menu.refresh_now()
+        callback, *args = pending.get(timeout=3)
+        callback(*args)
+        self.assertIn("超时", menu._refresh_error)
+        self.assertIn("实际已用 60% · 余 40%", menu._items[0].label)
+        menu.close()
+        menu.refresh_now()
+        self.assertEqual(5, self.run_cli.call_count)
+
+
 class QuotaVisibilityTests(QuotaTestCase):
     def test_codex_hiding_preserves_credentials_names_order_and_management_cards(self):
         for slot in (1,2,3):saved_account(slot)
@@ -211,7 +436,7 @@ class QuotaVisibilityTests(QuotaTestCase):
         collect_status_line(self.payload(plan_tier='Google AI Ultra'))
         menu=AntigravityUsageMenu(Gtk,None)
         items=menu.menu.get_children()
-        self.assertEqual('Gemini Ultra · 5小时 25% · 1周 97.5%',items[0].label)
+        self.assertEqual('Gemini Ultra · 5h 预计已用 — · 实际已用 75% · 余 25% · 周余 97.5%',items[0].label)
         self.assertEqual([],items[1:-1])
         self.assertTrue(all(item.sensitive for item in items))
         self.assertIsNotNone(items[0].submenu)

@@ -1,15 +1,17 @@
 """Show official Antigravity CLI exports in the existing menu and quota page."""
 
+from datetime import datetime
+import threading
 from typing import Any
 
 from .antigravity_usage import (
-    account_root, read_account_order, read_accounts, read_display_preferences,
-    save_account_order, save_display_preferences,
+    account_root, has_removed_accounts, read_account_order, read_accounts, read_display_preferences,
+    refresh_current_account, remove_account, save_account_order, save_display_preferences,
     status_line_problem, visibility_path,
 )
 from .codex_usage import QUOTA_TIMEZONE, UsageError, prepare_directory
 from .quota_preferences import read_hidden, save_hidden
-from .quota_widgets import _PANEL_CSS, add_windows, label, style
+from .quota_widgets import _PANEL_CSS, account_actions, add_windows, label, style
 
 
 class AntigravityUsageMenu:
@@ -22,10 +24,15 @@ class AntigravityUsageMenu:
         self._errors: list[str] = []
         self._order_error: str | None = None
         self._hidden: set[str] = set()
+        self._expanded: set[str] = set()
         self._visibility_errors: dict[str, str] = {}
         self._display: dict[str, tuple[str, str]] = {}
         self._display_errors: dict[str, str] = {}
         self._edit_dialog = None
+        self._refreshing = False
+        self._refresh_error: str | None = None
+        self._last_refresh: tuple[str, str] | None = None
+        self._controls = None
         self._panel = None
         self._css = Gtk.CssProvider()
         self._css.load_from_data(_PANEL_CSS)
@@ -54,9 +61,15 @@ class AntigravityUsageMenu:
         plan = self._plan_label(account)
         return f"{name} · {plan}" if name else f"Gemini {plan}"
 
-    @staticmethod
-    def _summary(account) -> str:
-        windows = {} if account.warning() else {window.label: window for window in account.snapshot.windows}
+    def _summary(self, account) -> str:
+        windows = {} if account.warning(self._now) else {window.label: window for window in account.snapshot.windows}
+        primary = windows.get("Gemini · 5 小时")
+        weekly = windows.get("Gemini · 每周")
+        if primary and (progress := primary.progress(self._now)):
+            week = weekly.value_text.removesuffix(" 剩余") if weekly else "未知"
+            return f"5h {progress.summary(compact=True)} · 周余 {week}"
+        if not primary and weekly and (progress := weekly.progress(self._now)):
+            return f"每周 {progress.summary(compact=True)}"
         quotas = []
         for name, period in (("Gemini · 5 小时", "5小时"), ("Gemini · 每周", "1周")):
             window = windows.get(name)
@@ -66,9 +79,12 @@ class AntigravityUsageMenu:
             quotas.append(f"{period} {value}")
         return " · ".join(quotas)
 
-    def _lines(self, account) -> list[str]:
-        warning = account.warning()
-        lines = [warning] if warning else [window.line for window in account.snapshot.windows]
+    def _lines(self, account, *, include_windows: bool = True) -> list[str]:
+        warning = account.warning(self._now)
+        lines = [warning] if warning else []
+        if not warning and include_windows:
+            for window in account.snapshot.windows:
+                lines.extend(window.detail_lines(self._now))
         if not account.snapshot.windows:
             lines.append("官方 CLI 尚未提供额度数据")
         lines.append(account.snapshot.fetched_at.astimezone(QUOTA_TIMEZONE).strftime("接收：%m-%d %H:%M:%S %Z"))
@@ -150,6 +166,52 @@ class AntigravityUsageMenu:
         dialog.show_all()
         entry.grab_focus()
 
+    def _remove(self, _button, key: str) -> None:
+        if self._edit_dialog is not None:
+            self._edit_dialog.present()
+            return
+        account = next((item for item in self._accounts if item.key == key), None)
+        if self._closed or account is None:
+            return
+        Gtk = self.Gtk
+        dialog = Gtk.Dialog(title="从列表移除", modal=True)
+        dialog.add_button("取消", Gtk.ResponseType.CANCEL)
+        confirm = dialog.add_button("移除", Gtk.ResponseType.OK)
+        confirm.get_style_context().add_class("destructive-action")
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        content = dialog.get_content_area()
+        content.set_border_width(18)
+        content.set_spacing(12)
+        content.add(Gtk.Label(label=f"从 Vibe Monitor 移除「{self._title(account)}」？\n{self._identity(account)}\n\n"
+                              "将清除本地额度、名称、档位和显示偏好，不影响 Google 账户或 agy 登录。\n"
+                              "以后不会自动加回。可在额度管理中重新添加 agy 当前登录的账户。", xalign=0))
+        error_label = Gtk.Label(xalign=0)
+        error_label.set_line_wrap(True)
+        content.add(error_label)
+        self._edit_dialog = dialog
+
+        def respond(_dialog, response):
+            if response == Gtk.ResponseType.OK:
+                try:
+                    remove_account(key)
+                except UsageError as error:
+                    error_label.set_text(str(error))
+                    return
+                except OSError:
+                    error_label.set_text("移除未完成，请检查目录权限后重试")
+                    return
+                if self._last_refresh and self._last_refresh[0] == key:
+                    self._last_refresh = None
+                self.refresh()
+            dialog.destroy()
+
+        def closed(*_args):
+            self._edit_dialog = None
+
+        dialog.connect("response", respond)
+        dialog.connect("destroy", closed)
+        dialog.show_all()
+
     def _toggle_visibility(self, _button, key: str) -> None:
         try:
             save_hidden(visibility_path(key), key not in self._hidden)
@@ -181,7 +243,38 @@ class AntigravityUsageMenu:
             self._accounts[index], self._accounts[target] = self._accounts[target], self._accounts[index]
         self._render()
 
+    def refresh_now(self, *, restore: bool = False) -> None:
+        """Only explicit user actions may start an agy query."""
+        if self._closed or self._refreshing:
+            return
+        self._refreshing = True
+        self._refresh_error = self._last_refresh = None
+        self._render()
+
+        def worker():
+            key, error = None, None
+            try:
+                key = refresh_current_account(restore=restore)
+            except UsageError as exc:
+                error = str(exc)
+            except (OSError, ValueError):
+                error = "无法更新额度，请检查 agy 安装和目录权限"
+            self.GLib.idle_add(self._finished, key, error)
+
+        threading.Thread(target=worker, name="antigravity-usage", daemon=True).start()
+
+    def _finished(self, key: str | None, error: str | None) -> bool:
+        if self._closed:
+            return False
+        self._refreshing = False
+        self._refresh_error = error
+        if key:
+            self._last_refresh = (key, datetime.now(QUOTA_TIMEZONE).strftime("%H:%M:%S %Z"))
+        self.refresh()
+        return False
+
     def refresh(self) -> bool:
+        """Reload local data for file events, expiry checks and preference edits."""
         if self._closed:
             return False
         order = [account.key for account in self._accounts]
@@ -202,6 +295,7 @@ class AntigravityUsageMenu:
         self._hidden.clear()
         self._visibility_errors.clear()
         keys = {account.key for account in self._accounts}
+        self._expanded.intersection_update(keys)
         self._display = {key: value for key, value in self._display.items() if key in keys}
         self._display_errors.clear()
         for account in self._accounts:
@@ -219,6 +313,7 @@ class AntigravityUsageMenu:
         return True
 
     def _render(self) -> None:
+        self._now = datetime.now(QUOTA_TIMEZONE)
         Gtk = self.Gtk
         for item in self._items:
             self.menu.remove(item)
@@ -242,12 +337,17 @@ class AntigravityUsageMenu:
             details.append(Gtk.MenuItem(label=f"官方套餐：{snapshot.plan or '套餐未知'}"))
             for line in self._lines(account):
                 details.append(Gtk.MenuItem(label=line))
+            if self._refreshing or self._refresh_error:
+                details.append(Gtk.MenuItem(label=self._refresh_error or "正在查询 agy 当前账户…"))
             edit = Gtk.MenuItem(label="名称与档位…")
             edit.connect("activate", self._edit_account, account.key)
             details.append(edit)
             hide = Gtk.MenuItem(label="从顶栏隐藏")
             hide.connect("activate", self._toggle_visibility, account.key)
             details.append(hide)
+            remove = Gtk.MenuItem(label="从列表移除…")
+            remove.connect("activate", self._remove, account.key)
+            details.append(remove)
             item.set_submenu(details)
             self._items.append(item)
         if self._items:
@@ -257,7 +357,45 @@ class AntigravityUsageMenu:
         for index, item in enumerate(self._items):
             self.menu.insert(item, position + index)
             item.show_all()
+        self._sync_controls()
         self._render_panel()
+
+    def build_management_controls(self) -> Any:
+        controls = self.Gtk.Box(spacing=8)
+        refresh = self.Gtk.Button(label="刷新当前账户")
+        refresh.connect("clicked", lambda _button: self.refresh_now())
+        restore = self.Gtk.Button(label="重新添加当前账户")
+        restore.connect("clicked", lambda _button: self.refresh_now(restore=True))
+        restore.show_all()
+        restore.set_no_show_all(True)
+        note = self._label("", "quota-caption")
+        controls.pack_start(refresh, False, False, 0)
+        controls.pack_start(restore, False, False, 0)
+        controls.pack_start(note, True, True, 0)
+        self._controls = (refresh, restore, note)
+        self._sync_controls()
+
+        def closed(*_args):
+            self._controls = None
+
+        controls.connect("destroy", closed)
+        return controls
+
+    def _sync_controls(self) -> None:
+        if self._controls is None:
+            return
+        refresh, restore, note = self._controls
+        refresh.set_sensitive(not self._refreshing)
+        restore.set_sensitive(not self._refreshing)
+        restore.set_visible(has_removed_accounts())
+        message = "正在查询 agy 当前账户…" if self._refreshing else self._refresh_error
+        if self._last_refresh:
+            key, time = self._last_refresh
+            account = next((item for item in self._accounts if item.key == key), None)
+            if account:
+                name = self._display.get(key, ("", ""))[0] or self._identity(account)
+                message = f"已更新 {name} · {time}"
+        note.set_text(message or "")
 
     def build_account_panel(self) -> Any:
         panel = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=12)
@@ -282,7 +420,8 @@ class AntigravityUsageMenu:
         if self._order_error:
             panel.pack_start(self._label(self._order_error), False, False, 0)
         if not self._accounts and not self._errors:
-            message = status_line_problem() or "尚未收到 Antigravity 账户额度。重启 agy 并登录官方账户后会自动显示。"
+            message = ("已移除的账户不会自动显示。如需恢复，请先在 agy 登录，再点“重新添加当前账户”。"
+                       if has_removed_accounts() else status_line_problem() or "登录 agy 后可刷新当前账户的额度。")
             panel.pack_start(self._label(message), False, False, 8)
         for index, account in enumerate(self._accounts):
             snapshot = account.snapshot
@@ -291,11 +430,15 @@ class AntigravityUsageMenu:
             header = Gtk.Box(spacing=10)
             name = self._display.get(account.key, ("", ""))[0]
             title = self._label(name or self._identity(account), "quota-title")
-            title.set_max_width_chars(20)
-            header.pack_start(title, True, True, 0)
-            header.pack_start(self._label(self._plan_label(account), "quota-plan"), False, False, 0)
+            title.set_max_width_chars(16)
+            header.pack_start(title, False, False, 0)
+            plan = self._label(self._plan_label(account), "quota-plan")
+            plan.set_valign(Gtk.Align.CENTER)
+            plan.set_halign(Gtk.Align.START)
+            header.pack_start(plan, True, True, 0)
             for step, text in ((-1, "↑ 上移"), (1, "↓ 下移")):
                 move = Gtk.Button(label=text)
+                move.set_no_show_all(len(self._accounts) == 1)
                 move.set_sensitive(0 <= index + step < len(self._accounts))
                 move.connect("clicked", self._move, account.key, step)
                 header.pack_start(move, False, False, 0)
@@ -304,18 +447,19 @@ class AntigravityUsageMenu:
                 card.pack_start(self._label(self._identity(account), "quota-caption"), False, False, 0)
             button = Gtk.Button(label="恢复显示" if account.key in self._hidden else "从顶栏隐藏")
             button.connect("clicked", self._toggle_visibility, account.key)
-            actions = Gtk.Box(spacing=8)
+            actions = account_actions(header, Gtk, self._css, self._expanded, account.key)
             edit = Gtk.Button(label="名称与档位…")
             edit.connect("clicked", self._edit_account, account.key)
             actions.pack_start(edit, False, False, 0)
             actions.pack_start(button, False, False, 0)
+            remove = Gtk.Button(label="从列表移除…")
+            remove.connect("clicked", self._remove, account.key)
+            actions.pack_end(remove, False, False, 0)
             card.pack_start(actions, False, False, 0)
-            windows = snapshot.windows if not account.warning() else ()
-            add_windows(card, windows, Gtk, self._css)
-            quota_lines = {window.line for window in windows}
-            for line in self._lines(account):
-                if line not in quota_lines:
-                    card.pack_start(self._label(line, "quota-caption"), False, False, 0)
+            windows = snapshot.windows if not account.warning(self._now) else ()
+            add_windows(card, windows, Gtk, self._css, self._now)
+            for line in self._lines(account, include_windows=False):
+                card.pack_start(self._label(line, "quota-caption"), False, False, 0)
         panel.show_all()
 
     def start(self) -> None:

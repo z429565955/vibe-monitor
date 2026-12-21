@@ -27,8 +27,15 @@ from vibe_monitor.settings import (
 
 
 class SettingsTests(unittest.TestCase):
+    def test_manual_refresh_queries_both_quota_sources(self) -> None:
+        window = object.__new__(SettingsWindow)
+        window._codex_usage, window._antigravity_usage = Mock(), Mock()
+        window._refresh_usage()
+        window._codex_usage.refresh.assert_called_once_with()
+        window._antigravity_usage.refresh_now.assert_called_once_with()
+
     def test_settings_show_application_version(self) -> None:
-        self.assertEqual("当前版本：0.39.3", settings_version_text())
+        self.assertEqual("当前版本：0.40.0", settings_version_text())
 
     def test_status_demo_override_is_private_transient_and_clearable(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

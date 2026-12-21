@@ -1,4 +1,4 @@
-"""Passive quota snapshots from the official Antigravity CLI statusLine."""
+"""Local quotas from the official Antigravity CLI statusLine and usage command."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -6,7 +6,10 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 from pathlib import Path
+import re
 import shlex
+import shutil
+import subprocess
 
 from .codex_usage import QUOTA_TIMEZONE, UsageError, UsageSnapshot, UsageWindow, _number, _validated_name, prepare_directory
 from .integration_setup import _atomic_write_json, _exclusive_lock, _read_json_object
@@ -22,7 +25,7 @@ def account_key(email: str) -> str:
 
 
 def _preference_path(key: str, prefix: str) -> Path:
-    if len(key) != 64 or any(c not in "0123456789abcdef" for c in key):
+    if not isinstance(key, str) or len(key) != 64 or any(c not in "0123456789abcdef" for c in key):
         raise ValueError("invalid Antigravity account key")
     return account_root() / f"{prefix}-{key}.json"
 
@@ -99,6 +102,51 @@ def save_account_order(keys: list[str]) -> None:
     _atomic_write_json(path, {"order": order}, mode=0o600)
 
 
+def _account_lock():
+    # statusLine may run in a different process while the user removes a card.
+    root = account_root()
+    prepare_directory(root)
+    lock = root / ".usage.lock"
+    if lock.is_symlink():
+        raise UsageError("Antigravity 额度锁不能使用符号链接")
+    return _exclusive_lock(lock)
+
+
+def has_removed_accounts() -> bool:
+    root = account_root()
+    return not root.is_symlink() and any(root.glob("removed-*.json"))
+
+
+def _check_refresh_target(removed: Path, restore: bool) -> None:
+    if removed.is_symlink():
+        raise UsageError("账户移除标记不能使用符号链接")
+    if restore and not removed.is_file():
+        raise UsageError("请先在 agy 登录要重新添加的账户")
+    if not restore and removed.exists():
+        raise UsageError("当前 agy 账户已从列表移除，可在额度管理中重新添加")
+
+
+def remove_account(key: str) -> None:
+    """Forget one monitor entry. No agy command or Google login is involved."""
+    snapshot = _preference_path(key, "account")
+    display, hidden = display_preferences_path(key), visibility_path(key)
+    removed = _preference_path(key, "removed")
+    with _account_lock():
+        for path in (snapshot, display, hidden, removed):
+            if path.is_symlink() or (path.exists() and not path.is_file()):
+                raise UsageError("账户文件异常，未移除记录")
+        if not snapshot.exists():
+            raise UsageError("该记录已不存在，请刷新列表")
+        order = read_account_order()
+        if key in order:
+            save_account_order([item for item in order if item != key])
+        display.unlink(missing_ok=True)
+        hidden.unlink(missing_ok=True)
+        # Only the hashed key in the filename is needed to ignore future exports.
+        _atomic_write_json(removed, {"removed": True}, mode=0o600)
+        snapshot.unlink()
+
+
 def _text(value: object, limit: int) -> str | None:
     if not isinstance(value, str) or not value.strip():
         return None
@@ -116,20 +164,9 @@ def _timestamp(value: object) -> datetime | None:
         return None
 
 
-def collect_status_line(payload: object, *, now: datetime | None = None) -> bool:
-    """Persist only identity, plan and quota fields; output no status-line text."""
-    if not isinstance(payload, Mapping):
-        raise UsageError("Antigravity 状态栏输入必须是 JSON 对象")
-    email = _text(payload.get("email"), 320)
-    if not email:
-        # The official client may call us before login/initialization completes.
-        return False
-    if "@" not in email:
-        raise UsageError("Antigravity 未提供有效的账户标识")
-    quota = payload.get("quota")
+def _quota_windows(quota: object, now: datetime) -> list[dict]:
     if quota is not None and not isinstance(quota, Mapping):
         raise UsageError("Antigravity 额度数据格式异常")
-    now = now or datetime.now(timezone.utc)
     windows = []
     for key, bucket in sorted((quota or {}).items(), key=lambda item: (
             list(_LABELS).index(item[0]) if item[0] in _LABELS else len(_LABELS), str(item[0]))):
@@ -150,12 +187,46 @@ def collect_status_line(payload: object, *, now: datetime | None = None) -> bool
             reset = now + timedelta(seconds=seconds)
         windows.append({"key": label, "remaining": remaining, "amount": amount,
                         "disabled": disabled, "reset_at": reset.isoformat() if reset else None})
-    record = {"account": email, "plan": _text(payload.get("plan_tier"), 80),
-              "initializing": payload.get("agent_state") in ("initializing", "authenticating"),
+    return windows
+
+
+def collect_status_line(payload: object, *, now: datetime | None = None) -> bool:
+    """Persist only identity, plan and quota fields; output no status-line text."""
+    if not isinstance(payload, Mapping):
+        raise UsageError("Antigravity 状态栏输入必须是 JSON 对象")
+    email = _text(payload.get("email"), 320)
+    if not email:
+        # The official client may call us before login/initialization completes.
+        return False
+    if "@" not in email:
+        raise UsageError("Antigravity 未提供有效的账户标识")
+    now = now or datetime.now(timezone.utc)
+    return _save_snapshot(email, _quota_windows(payload.get("quota"), now), now,
+                          plan=_text(payload.get("plan_tier"), 80),
+                          initializing=payload.get("agent_state") in ("initializing", "authenticating"))
+
+
+def _save_snapshot(email: str, windows: list[dict], now: datetime, *,
+                   plan: str | None = None, initializing: bool = False,
+                   manual: bool = False, restore: bool = False) -> bool:
+    record = {"account": email, "plan": plan, "initializing": initializing,
               "windows": windows, "received_at": now.isoformat()}
-    root = account_root()
-    prepare_directory(root)
-    path = root / f"account-{account_key(email)}.json"
+    key = account_key(email)
+    path = _preference_path(key, "account")
+    removed = _preference_path(key, "removed")
+    with _account_lock():
+        if manual:
+            # The user could have removed this account during the CLI request.
+            _check_refresh_target(removed, restore)
+        elif removed.is_symlink() or removed.exists():
+            return False
+        saved = _write_snapshot(path, record, now, manual=manual)
+        if restore:
+            removed.unlink()
+        return saved
+
+
+def _write_snapshot(path: Path, record: dict, now: datetime, *, manual: bool) -> bool:
     if path.is_symlink():
         raise UsageError("Antigravity 额度快照不能使用符号链接")
     # The client may call every 300 ms. Write changed quotas immediately and
@@ -167,7 +238,11 @@ def collect_status_line(payload: object, *, now: datetime | None = None) -> bool
         pass
     except (ValueError, UnicodeError):
         pass  # A newly validated export replaces a damaged cache.
-    if isinstance(previous, dict):
+    if manual and isinstance(previous, dict):
+        # usage --json has no subscription tier. Keep only this identity's CLI plan.
+        if isinstance(previous.get("account"), str) and previous["account"].casefold() == record["account"].casefold():
+            record["plan"] = _text(previous.get("plan"), 80)
+    elif isinstance(previous, dict):
         received = _timestamp(previous.get("received_at"))
         old_data = {k: v for k, v in previous.items() if k != "received_at"}
         if (received and 0 <= (now - received).total_seconds() < 60
@@ -175,6 +250,68 @@ def collect_status_line(payload: object, *, now: datetime | None = None) -> bool
             return False
     _atomic_write_json(path, record, mode=0o600)
     return True
+
+
+def _agy(executable: str, command: str, option: str) -> str:
+    try:
+        result = subprocess.run([executable, command, option], cwd=Path.home(), stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15, check=False)
+    except subprocess.TimeoutExpired as error:
+        raise UsageError("agy 额度查询超时，请稍后重试") from error
+    if result.returncode:
+        if command == "login":
+            raise UsageError("无法确认 agy 登录，请在官方 CLI 中检查 Google 账户")
+        raise UsageError("agy 查询失败，请检查网络和登录状态，并确认 agy 版本至少为 1.5.22")
+    return result.stdout.decode("utf-8")
+
+
+def _current_email(executable: str) -> str:
+    status = _agy(executable, "login", "--status").strip()
+    match = re.fullmatch(r"Signed in as ([^\s@]+@[^\s@]+) \(Google OAuth\)\.", status)
+    if not match or not (email := _text(match[1], 320)):
+        raise UsageError("未识别 agy 当前 Google 账户，未更新额度")
+    return email
+
+
+def _usage_windows(output: str, now: datetime) -> list[dict]:
+    invalid = "agy 未返回有效额度，请在官方 CLI 中用 /usage 检查"
+    try:
+        response = json.loads(output)
+        command = response["command"]
+        groups = command["data"]["groups"]
+        if response["status"] != "SUCCESS" or command["name"] != "usage" or not isinstance(groups, list):
+            raise UsageError(invalid)
+        quota = {}
+        for group in groups:
+            if not isinstance(group["buckets"], list):
+                raise UsageError(invalid)
+            for bucket in group["buckets"]:
+                key = bucket["id"]
+                if not isinstance(key, str) or key in quota:
+                    raise UsageError(invalid)
+                quota[key] = bucket
+    except (ValueError, KeyError, TypeError) as error:
+        raise UsageError(invalid) from error
+    windows = _quota_windows(quota, now)
+    if not windows or any(not w["disabled"] and w["remaining"] is None and w["amount"] is None for w in windows):
+        raise UsageError(invalid)
+    return windows
+
+
+def refresh_current_account(*, restore: bool = False) -> str:
+    """Query only the CLI's current Google login. usage itself omits identity."""
+    executable = shutil.which("agy")
+    if not executable:
+        raise UsageError("未找到 agy，请先安装官方 Antigravity CLI")
+    email = _current_email(executable)
+    key = account_key(email)
+    _check_refresh_target(_preference_path(key, "removed"), restore)
+    output = _agy(executable, "usage", "--json")
+    if _current_email(executable).casefold() != email.casefold():
+        raise UsageError("查询期间 agy 切换了账户，请重新刷新")
+    now = datetime.now(timezone.utc)
+    _save_snapshot(email, _usage_windows(output, now), now, manual=True, restore=restore)
+    return key
 
 
 @dataclass(frozen=True)
@@ -196,6 +333,7 @@ class AntigravityAccount:
 
 _LABELS = {"gemini-5h": "Gemini · 5 小时", "gemini-weekly": "Gemini · 每周",
            "3p-5h": "第三方模型 · 5 小时", "3p-weekly": "第三方模型 · 每周"}
+_DURATIONS = {"gemini-5h": 300, "gemini-weekly": 10080, "3p-5h": 300, "3p-weekly": 10080}
 
 
 def read_accounts() -> tuple[list[AntigravityAccount], list[str]]:
@@ -228,7 +366,8 @@ def read_accounts() -> tuple[list[AntigravityAccount], list[str]]:
                 reset = _timestamp(bucket["reset_at"])
                 reset_text = reset.astimezone(QUOTA_TIMEZONE).strftime("重置：%m-%d %H:%M %Z") if reset else "重置时间未知"
                 windows.append(UsageWindow(_LABELS.get(label, label), remaining, reset_text,
-                                           amount=amount, disabled=bucket["disabled"]))
+                                           amount=amount, disabled=bucket["disabled"], reset_at=reset,
+                                           duration_minutes=_DURATIONS.get(label)))
             snapshot = UsageSnapshot(email, key, tuple(w.line for w in windows), received,
                                      _text(data.get("plan"), 80), tuple(windows))
             accounts.append(AntigravityAccount(key, snapshot, data["initializing"]))

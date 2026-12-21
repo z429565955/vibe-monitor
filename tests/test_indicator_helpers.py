@@ -52,7 +52,7 @@ class IndicatorHelperTests(unittest.TestCase):
                     self.assertEqual((current, description), set_icon.call_args.args)
                     previous = current
                 self.assertEqual(2, controller._codex_usage.refresh.call_count)
-                self.assertEqual(2, controller._antigravity_usage.refresh.call_count)
+                self.assertEqual(2, controller._antigravity_usage.refresh_now.call_count)
 
     @patch("vibe_monitor.indicator.record_diagnostic")
     def test_refresh_uses_the_latest_state_when_attention_has_ended(self, _log) -> None:

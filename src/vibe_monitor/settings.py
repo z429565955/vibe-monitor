@@ -443,27 +443,34 @@ class SettingsWindow:
 
     def _refresh_usage(self) -> None:
         self._codex_usage.refresh()
-        self._antigravity_usage.refresh()
+        self._antigravity_usage.refresh_now()
 
     def _build_usage_page(self) -> Any:
         page, grid = self._page()
-        row = self._section(grid, 0, "Codex")
-        grid.attach(self._codex_usage.build_management_controls(self._refresh_usage), 0, row, 2, 1)
-        grid.attach(
-            self._description(
-                "用卡片上的上移、下移调整顺序，顶栏同步显示并自动保存。\n"
-                "Codex 每 1 小时自动更新，也可点“立即刷新”。隐藏只影响顶栏，可在卡片恢复显示。"
-            ),
-            0, row + 1, 2, 1,
+        legend = self._description("")
+        legend.set_markup(
+            '<b>┃</b> 预计已用　<span foreground="#249878">▬</span> 预计范围内　'
+            '<span foreground="#e66a32">▬</span> 超出部分　　<small>时间均为 UTC+8</small>\n'
+            '<small>预计已用按本周期已过的时间比例计算，实际已用以最近更新为准。缺少重置时间时显示“—”。</small>'
         )
-        grid.attach(self._codex_usage.build_account_panel(), 0, row + 2, 2, 1)
-        row = self._section(grid, row + 4, "Antigravity")
+        grid.attach(legend, 0, 0, 2, 1)
+        for row, name, controls in (
+            (1, "Codex", self._codex_usage.build_management_controls(self._refresh_usage)),
+            (4, "Antigravity", self._antigravity_usage.build_management_controls()),
+        ):
+            heading = self._Gtk.Label(xalign=0)
+            heading.set_markup(f"<big><b>{name}</b></big>")
+            grid.attach(heading, 0, row, 1, 1)
+            controls.set_halign(self._Gtk.Align.END)
+            grid.attach(controls, 1, row, 1, 1)
+        grid.attach(self._codex_usage.build_account_panel(), 0, 2, 2, 1)
+        grid.attach(self._description("Codex 每小时自动更新。调整顺序和显示设置后，顶栏会同步更新。"),
+                    0, 3, 2, 1)
+        grid.attach(self._antigravity_usage.build_account_panel(), 0, 5, 2, 1)
         grid.attach(self._description(
-            "由官方 agy CLI 自动提供额度；重启 CLI 后开始接收。\n"
-            "此处刷新读取本地快照；在 agy 中输入 /usage 可让官方客户端查询最新额度。\n"
-            "接收时间统一 UTC+8，超过 1 小时未更新会标为过期。"
-        ), 0, row, 2, 1)
-        grid.attach(self._antigravity_usage.build_account_panel(), 0, row + 1, 2, 1)
+            "手动刷新只查询 agy 当前登录的 Google 账户。其他账户保留上次数据，超过 1 小时标为过期。\n"
+            "隐藏只影响顶栏。从列表移除会清除本地记录，不影响 Google 账户或 agy 登录。"
+        ), 0, 6, 2, 1)
         return page
 
     def _build_wecom_page(self) -> Any:

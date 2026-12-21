@@ -1,4 +1,4 @@
-.TH VIBE-MONITOR 1 "December 2026" "vibe-monitor 0.39.3" "User Commands"
+.TH VIBE-MONITOR 1 "December 2026" "vibe-monitor 0.40.0" "User Commands"
 .SH NAME
 vibe-monitor \- monitor local AI coding agent status
 .SH SYNOPSIS
@@ -22,14 +22,25 @@ The main top-bar menu displays Codex account names and remaining quotas directly
 using the official Codex app-server. Add accounts as needed; only
 saved logins appear, without empty placeholders or a three-account limit.
 Each account submenu contains reset times, rename, and login actions.
-Settings provides a Codex quota management tab beside General, with manual refresh
-and account addition. The main menu refresh action updates both monitor state
-and all saved account quotas. It also requests the current icon again even
+Settings provides a quota management tab beside General, with manual refresh
+and account addition. The main menu refresh action updates monitor state
+and all saved Codex quotas. It also requests the current icon again even
 if the status is unchanged. Pending actions remain visible until resolved.
 Account names persist locally. Sign in through each slot's
 official browser link. Quotas refresh at startup, every hour, and on demand;
 missing or failed reads remain unknown. The monitor does not start tasks,
 switch the active Codex account, or reset limits.
+.PP
+Antigravity quotas come from the official agy status line.
+Manual refresh runs agy usage with JSON output for the current Google login.
+Other entries keep their own receipt times. Removing a quota card clears its
+local data and keeps it off the list until it is explicitly added again.
+This leaves the Google account and agy login unchanged.
+.PP
+The menu and quota settings compare actual usage with the fraction of time
+elapsed in the current window. A vertical mark shows the expected usage and
+an orange segment marks any excess. Estimates update locally every minute.
+Actual values reflect the last official reading. Unknown timing has no marker.
 .SH WORKTREE ROUTING
 Enable auto_worktree_groups in Settings to create a private Feishu group for each
 linked worktree of a configured main project. Existing provider bots are reused;

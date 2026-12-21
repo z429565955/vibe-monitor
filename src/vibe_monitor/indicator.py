@@ -417,7 +417,7 @@ class IndicatorController:
         self._alternate_icon = not self._alternate_icon
         self.poll_once()
         self._codex_usage.refresh()
-        self._antigravity_usage.refresh()
+        self._antigravity_usage.refresh_now()
 
     def _on_clear_errors(self, _item: Any) -> None:
         record_diagnostic("indicator", "manual_clear_errors")

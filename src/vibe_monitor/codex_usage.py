@@ -39,12 +39,58 @@ class LoginCancelled(UsageError):
 
 
 @dataclass(frozen=True)
+class UsageProgress:
+    remaining: float
+    expected: float | None
+
+    @property
+    def used(self) -> float:
+        return round(100 - self.remaining, 2)
+
+    @property
+    def expected_text(self) -> str:
+        return f"{self.expected:g}%" if self.expected is not None else "—"
+
+    @property
+    def difference(self) -> str:
+        if self.expected is None:
+            return "无法确定周期进度"
+        delta = round(self.used - self.expected, 2)
+        if not delta:
+            return "与预计一致"
+        return f"{'超出' if delta > 0 else '低于'}预计 {abs(delta):g} 个百分点"
+
+    def summary(self, *, compact: bool = False) -> str:
+        remaining = "余" if compact else "剩余"
+        return f"预计已用 {self.expected_text} · 实际已用 {self.used:g}% · {remaining} {self.remaining:g}%"
+
+
+@dataclass(frozen=True)
 class UsageWindow:
     label: str
     remaining: float | None
     reset_text: str
     amount: float | None = None
     disabled: bool = False
+    reset_at: datetime | None = None
+    duration_minutes: float | None = None
+
+    def progress(self, now: datetime) -> UsageProgress | None:
+        if self.disabled or self.remaining is None:
+            return None
+        expected = None
+        if self.reset_at is not None and self.duration_minutes:
+            left = (self.reset_at - now).total_seconds()
+            duration = self.duration_minutes * 60
+            if 0 < left <= duration:
+                expected = round(100 * (1 - left / duration), 1)
+        return UsageProgress(round(self.remaining, 2), expected)
+
+    def detail_lines(self, now: datetime) -> tuple[str, ...]:
+        progress = self.progress(now)
+        if progress is None:
+            return (self.line,)
+        return (f"{self.label} · {progress.summary()}", f"{self.reset_text} · {progress.difference}")
 
     @property
     def value_text(self) -> str:
@@ -221,13 +267,17 @@ def _usage_window(window: Mapping[str, Any], prefix: str) -> UsageWindow:
     used = window.get("usedPercent")
     remaining = max(0, 100 - used) if _number(used) else None
     reset = window.get("resetsAt")
+    minutes = window.get("windowDurationMins")
+    reset_at = None
     reset_text = "重置时间未知"
     if _number(reset) and reset > 0:
         try:
-            reset_text = datetime.fromtimestamp(reset, QUOTA_TIMEZONE).strftime("%m-%d %H:%M %Z 重置")
+            reset_at = datetime.fromtimestamp(reset, QUOTA_TIMEZONE)
+            reset_text = reset_at.strftime("%m-%d %H:%M %Z 重置")
         except (OSError, OverflowError, ValueError):
             pass  # Explicitly display unknown, never infer that a reset happened.
-    return UsageWindow(prefix + _window_label(window.get("windowDurationMins")), remaining, reset_text)
+    return UsageWindow(prefix + _window_label(minutes), remaining, reset_text, reset_at=reset_at,
+                       duration_minutes=minutes if _number(minutes) and minutes > 0 else None)
 
 
 def quota_windows(result: Mapping[str, Any]) -> tuple[UsageWindow, ...]:

@@ -6,7 +6,7 @@
 
 Vibe Monitor is for Ubuntu users who work with several AI coding tools, projects, or subscription accounts. It brings scattered terminal and editor activity into one place so you can see **which agents are working, which need your attention, which turns have finished, and how much account quota remains**.
 
-Current application version: **0.39.3**. The native interface is primarily in Chinese. Both README files describe the same features.
+Current application version: **0.40.0**. The native interface is primarily in Chinese. Both README files describe the same features.
 
 **Current main uses a source-available license: personal and internal business use are free; resale or inclusion in paid products requires a paid commercial license.** Published version 0.38.0 and earlier versions retain their original MIT rights. See [usage and commercial licensing](COMMERCIAL_LICENSE.md#english).
 
@@ -61,7 +61,7 @@ The monitor only observes permission requests, questions, and plan approvals. Yo
 | Cursor Agent | Native hooks | Not provided |
 | Hermes Agent | Observer hooks | Not provided |
 | Devin Local / CLI | Native hooks | Not provided |
-| Google Antigravity | Native hooks | Local `statusLine` output from the official `agy` CLI |
+| Google Antigravity | Native hooks | Official `agy` CLI `statusLine` exports and manual `agy usage` queries |
 | DeepSeek Harness / DSH NEXT | Local observer integration | Not provided |
 
 See the [integration reference](docs/integrations.md) for event mappings and setup requirements. Each client must support its documented integration. Legacy Cascade, Devin cloud hooks, and unverified clients are not claimed as supported.
@@ -74,7 +74,7 @@ The product targets **Ubuntu GNOME desktops**. The current release has been veri
 2. In the download directory, run:
 
    ```bash
-   sudo apt install ./vibe-monitor_0.39.3_all.deb
+   sudo apt install ./vibe-monitor_0.40.0_all.deb
    ```
 
 3. Open **Vibe Monitor** from the application menu, then open the top-bar icon → **Settings / 设置…**.
@@ -91,6 +91,10 @@ If the icon is missing, check that GNOME's AppIndicator extension is enabled. Th
 
 ## Account quotas
 
+The menu, account details and quota cards compare **expected usage, actual usage and remaining quota**. Expected usage follows elapsed time in the current window. Two hours into a five-hour window, expected usage is 40%. At 55% actual usage, you are 15 percentage points ahead of that pace with 45% remaining.
+
+The filled bar shows actual usage. A vertical mark shows expected usage and the orange segment highlights any excess. The estimate updates locally every minute. Actual usage comes from the last official reading. Missing or inconsistent timing shows an em dash for the estimate. Click **•••** on a card to open its account controls.
+
 ### Codex
 
 Open **Settings → Quota management → Add account / 设置 → 额度管理 → 添加账户…** and complete the official browser login. Each logged-in account gets a row; there is no three-account limit.
@@ -104,15 +108,19 @@ The official Codex CLI must be installed. Each monitor slot uses a separate offi
 
 ### Gemini / Antigravity
 
-After restarting the official `agy` CLI, accounts appear when its `statusLine` exports their quotas. The dropdown shows Gemini's **five-hour and weekly** balances; other model windows stay in details.
+After restarting the official `agy` CLI, accounts appear when its `statusLine` exports their quotas. The dropdown compares Gemini's **five-hour usage** and shows the weekly balance. Details and quota cards also compare weekly and third-party model usage.
 
 - **Name and tier / 名称与档位…:** set a custom name and manually distinguish Ultra 5x ($100 tier) from Ultra 20x ($200 tier).
 - **Move up / down / ↑ 上移 / ↓ 下移:** save order immediately and update the top-bar menu. Hidden accounts keep their position.
 - **Hide / restore:** keep an account card in settings while hiding its menu row.
+- **Remove from list / 从列表移除…** clears the local quota, name, tier, hidden preference and order entry after confirmation. Only a marker keyed by the email hash remains to prevent automatic reappearance. The Google account and agy sign-in stay intact.
+- **Add current account again / 重新添加当前账户** appears after removal. Sign in to that account in agy, then click this button to fetch fresh quotas. Set the name and tier again if needed.
 
 The Ultra exports currently observed only identify `Google AI Ultra`, so the price tier cannot be detected automatically. Manual labels follow [Google's published tiers](https://blog.google/products-and-platforms/products/google-one/google-ai-subscriptions/); they do not represent a reading of your bill or actual payment.
 
-“Refresh now” reloads Antigravity's local snapshot. Run `/usage` inside the official `agy` client to have that client query current server-side quota. Missing data, initialization, or exports older than one hour are marked unknown or stale. Quota collection from App/IDE-only use without that CLI has not been verified.
+“Refresh now” in the top bar or quota settings runs the [official `agy usage --json` command](https://antigravity.google/docs/cli/commands/usage/) for **the Google account currently signed in to agy**. Use **刷新当前账户** to refresh Antigravity alone. This requires agy 1.5.22 or later and a Google sign-in. Vibe Monitor checks the login before and after the query. If the request fails or the login changes, the previous data and timestamp stay intact.
+
+Other accounts update through their own `statusLine` exports. Entries older than one hour are marked stale. Manual queries omit the plan, so the last plan for the same account is kept until the CLI supplies it. App/IDE-only quota collection has not been verified.
 
 Quota monitoring does not rotate accounts, send inference requests to probe balances, or bypass provider limits.
 
@@ -154,7 +162,7 @@ flowchart LR
     B --> D[Desktop notifications]
     B --> E[Optional WeCom / Feishu]
     F[Official local Codex interface] --> G[Account quota view]
-    H[Antigravity local statusLine] --> G
+    H[Antigravity statusLine and manual usage queries] --> G
     G --> I[Dropdown menu / settings cards]
     J[Permissions, questions, plan approvals] --> K[User acts in the original AI client]
 ```

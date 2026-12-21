@@ -88,7 +88,16 @@ On successful completion, the hook accepts the visible last assistant message or
 Hooks leave stdout empty, use the existing 0.75-second local IPC timeout and never
 return an approval, inject a prompt, resume a session or handle Feishu text replies.
 
-### Quota monitoring feasibility, checked 2026-11-25
+### Quota monitoring, updated 2026-12-21
+
+The 0.40.0 menu and cards compare both providers on a linear time scale.
+Expected use is 100 times the elapsed fraction of a window, using its reset
+timestamp and duration. Codex supplies `windowDurationMins`. Antigravity's
+`gemini-5h` and `3p-5h` span 300 minutes. The two weekly windows span 10,080
+minutes. Unknown windows, missing reset times and timestamps outside the
+current window have no marker. Disabled and amount-only windows have no
+percentage bar. The local clock advances the estimate every minute without
+querying a provider. Actual use is based on the last official reading.
 
 The [official CLI status line](https://antigravity.google/docs/cli/statusline/)
 can invoke a local command with JSON stdin containing `quota`, `plan_tier` and
@@ -114,9 +123,16 @@ in the private local `antigravity-accounts` directory. Identical exports are
 coalesced for up to a minute; file monitoring updates the UI without API polling.
 Initialization, missing values, disabled buckets and snapshots older than one
 hour cannot show current available percentage bars. Reset values of zero remain
-unknown. Receipt time describes the official client's export, not an independent
-backend read. The refresh button reloads the local export; `/usage` in the
-running official CLI refreshes its backend data.
+unknown. Receipt time records when Vibe Monitor received the official output.
+
+Since 0.40.0, manual refresh uses [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/)
+in a background worker. Google documents this command for agy 1.5.22 and later
+with a Google login. On agy 1.6.1, `command.data.groups[].buckets` supplies the
+quota windows without an account or plan. The monitor verifies the same Google
+identity through `agy login --status` before and after the query and preserves the
+last plan for that identity. Failed requests and login changes leave the previous
+snapshot intact. Other accounts keep their own timestamps. File events, expiry
+checks and preference edits only reload local data.
 
 Codex and Antigravity both support hiding an account from the top-bar menu while
 keeping its management card and restore button. Preferences persist separately
@@ -142,7 +158,12 @@ The private `display-order.json` records stable account keys; the menu and cards
 share this order, while quota exports, names, tiers and hidden states stay intact.
 New accounts append after a saved order. Hidden accounts retain their position
 and remain movable in settings; unavailable boundary moves are disabled.
-CLI-closed refresh and App/IDE-only quota collection remain unsupported.
+Since 0.40.0, **从列表移除…** clears one local snapshot, name, tier, visibility
+preference and order entry. A private `removed-<account-key>.json` marker uses
+the hashed email key and contains no email or quota. The writer checks it under
+the same lock as removal, including after a manual query. **重新添加当前账户**
+requires a successful query with the matching agy login. Removal never signs
+out of agy or changes a Google account. App/IDE-only collection remains unverified.
 
 This route does not extract OAuth tokens or call private service endpoints.
 Google's [additional terms](https://antigravity.google/terms) prohibit using third-party

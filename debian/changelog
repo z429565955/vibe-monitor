@@ -1,3 +1,12 @@
+vibe-monitor (0.40.0) UNRELEASED; urgency=medium
+
+  * Compare elapsed time and actual usage on Codex and Antigravity cards,
+    top-bar summaries and account details.
+  * Query the current agy login on manual refresh and verify its identity.
+  * Allow removing and re-adding local Antigravity quota records.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Mon, 21 Dec 2026 09:04:56 +0800
+
 vibe-monitor (0.39.3) UNRELEASED; urgency=medium
 
   * Return active Antigravity CLI sessions to idle on confirmed owner exit.

@@ -4,6 +4,16 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.40.0 — 2026-12-21
+
+- Codex 和 Antigravity 的顶栏、详情和额度管理同时显示预计已用、实际已用和剩余。进度条用竖线标出周期进度，用橙色标出超出预计的部分。点卡片右上角“•••”可展开账户操作。
+- 顶栏和额度管理的“立即刷新”会调用官方 `agy usage --json` 查询当前登录账户。查询前后核对身份，失败或切号时保留原有额度和时间。
+- 在 Antigravity 卡片或顶栏详情中可选择“从列表移除…”。移除仅清理本地记录，不影响 Google 账户或 agy 登录。需要时可在额度管理中重新添加当前账户。
+
+- Compare expected and actual usage with remaining quota for Codex and Antigravity in the menu, details and settings. The bar marks elapsed time and highlights excess usage in orange. Open account controls with **•••**.
+- Manual refresh in the top bar and quota settings now queries the current Google login through `agy usage --json`. A failed check or an account change preserves the previous quota and timestamp.
+- Remove an Antigravity entry from its card or submenu. It stays off the list until you add it back in quota settings. Google accounts and agy sign-ins stay intact.
+
 ## 0.39.3 — 2026-12-17
 
 - 修复关闭 `agy` 后顶栏仍显示 Antigravity 工作中的问题。后台确认对应进程已退出后，自动将该进程的工作中和待判断会话转为待机。
