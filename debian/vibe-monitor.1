@@ -1,4 +1,4 @@
-.TH VIBE-MONITOR 1 "December 2026" "vibe-monitor 0.40.0" "User Commands"
+.TH VIBE-MONITOR 1 "December 2026" "vibe-monitor 0.41.0" "User Commands"
 .SH NAME
 vibe-monitor \- monitor local AI coding agent status
 .SH SYNOPSIS
@@ -21,7 +21,9 @@ public network interface.
 The main top-bar menu displays Codex account names and remaining quotas directly,
 using the official Codex app-server. Add accounts as needed; only
 saved logins appear, without empty placeholders or a three-account limit.
-Each account submenu contains reset times, rename, and login actions.
+The read-only account submenus show quota windows and update times.
+Pro summaries show weekly usage. Separate model limits appear in details.
+Rename, change login, hide or remove accounts in quota management.
 Settings provides a quota management tab beside General, with manual refresh
 and account addition. The main menu refresh action updates monitor state
 and all saved Codex quotas. It also requests the current icon again even
@@ -41,6 +43,10 @@ The menu and quota settings compare actual usage with the fraction of time
 elapsed in the current window. A vertical mark shows the expected usage and
 an orange segment marks any excess. Estimates update locally every minute.
 Actual values reflect the last official reading. Unknown timing has no marker.
+.PP
+With GNOME Shell 50 and Ubuntu AppIndicators, enable Vibe Monitor Quotas
+after logging out and back in to see bars in the dropdown and account details.
+The panel stays compact. Without the extension the menu shows text readings.
 .SH WORKTREE ROUTING
 Enable auto_worktree_groups in Settings to create a private Feishu group for each
 linked worktree of a configured main project. Existing provider bots are reused;

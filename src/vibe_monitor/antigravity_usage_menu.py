@@ -79,15 +79,17 @@ class AntigravityUsageMenu:
             quotas.append(f"{period} {value}")
         return " · ".join(quotas)
 
-    def _lines(self, account, *, include_windows: bool = True) -> list[str]:
+    def _lines(self, account, *, in_settings: bool = False) -> list[str]:
         warning = account.warning(self._now)
         lines = [warning] if warning else []
-        if not warning and include_windows:
+        if not warning and not in_settings:
             for window in account.snapshot.windows:
                 lines.extend(window.detail_lines(self._now))
         if not account.snapshot.windows:
             lines.append("官方 CLI 尚未提供额度数据")
         lines.append(account.snapshot.fetched_at.astimezone(QUOTA_TIMEZONE).strftime("接收：%m-%d %H:%M:%S %Z"))
+        if not in_settings:
+            return lines
         if account.key in self._hidden:
             lines.append("已从顶栏隐藏，可在此恢复显示")
         if account.key in self._visibility_errors:
@@ -328,26 +330,14 @@ class AntigravityUsageMenu:
         for account in self._accounts:
             if account.key in self._hidden:
                 continue
-            snapshot = account.snapshot
             if self._items:
                 self._items.append(Gtk.SeparatorMenuItem())
             item = Gtk.MenuItem(label=f"{self._title(account)} · {self._summary(account)}")
             details = Gtk.Menu()
-            details.append(Gtk.MenuItem(label=f"账户：{self._identity(account)}"))
-            details.append(Gtk.MenuItem(label=f"官方套餐：{snapshot.plan or '套餐未知'}"))
             for line in self._lines(account):
                 details.append(Gtk.MenuItem(label=line))
             if self._refreshing or self._refresh_error:
                 details.append(Gtk.MenuItem(label=self._refresh_error or "正在查询 agy 当前账户…"))
-            edit = Gtk.MenuItem(label="名称与档位…")
-            edit.connect("activate", self._edit_account, account.key)
-            details.append(edit)
-            hide = Gtk.MenuItem(label="从顶栏隐藏")
-            hide.connect("activate", self._toggle_visibility, account.key)
-            details.append(hide)
-            remove = Gtk.MenuItem(label="从列表移除…")
-            remove.connect("activate", self._remove, account.key)
-            details.append(remove)
             item.set_submenu(details)
             self._items.append(item)
         if self._items:
@@ -458,7 +448,7 @@ class AntigravityUsageMenu:
             card.pack_start(actions, False, False, 0)
             windows = snapshot.windows if not account.warning(self._now) else ()
             add_windows(card, windows, Gtk, self._css, self._now)
-            for line in self._lines(account, include_windows=False):
+            for line in self._lines(account, in_settings=True):
                 card.pack_start(self._label(line, "quota-caption"), False, False, 0)
         panel.show_all()
 

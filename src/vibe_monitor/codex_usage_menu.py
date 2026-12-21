@@ -7,13 +7,24 @@ import threading
 from typing import Any
 
 from .codex_usage import (
-    QUOTA_TIMEZONE, UsageError, UsageSnapshot, login_slot, read_slot, read_slot_name, saved_slots,
+    QUOTA_TIMEZONE, UsageError, UsageSnapshot, UsageWindow, login_slot, read_slot, read_slot_name, saved_slots,
     read_slot_order, remove_slot, save_slot_name, save_slot_order, slot_directory,
 )
 
 
 from .quota_widgets import _PANEL_CSS, account_actions, add_windows, is_five_hour_label
 from .quota_preferences import read_hidden, save_hidden
+
+
+_PRO_PLANS = {"pro", "prolite", "promax"}
+
+
+def _detail_windows(snapshot: UsageSnapshot) -> tuple[UsageWindow, ...]:
+    # Pro's included allowance is weekly. A separately named model can
+    # still have its own five-hour limit, which belongs in the details.
+    if snapshot.plan in _PRO_PLANS:
+        return tuple(window for window in snapshot.windows if window.label != "5 小时")
+    return snapshot.windows
 
 
 class CodexUsageMenu:
@@ -151,16 +162,17 @@ class CodexUsageMenu:
     def _name(self, slot: int) -> str:
         return self._names.get(slot) or f"账户 {slot}"
 
-    def _slot_lines(self, slot: int, *, include_windows: bool = True) -> tuple[str, ...]:
+    def _slot_lines(self, slot: int, *, in_settings: bool = False) -> tuple[str, ...]:
         snapshot = self._snapshots.get(slot)
         identities = [s.account_id for s in self._snapshots.values() if s.account_id]
         lines = []
-        if slot in self._hidden:
-            lines.append("已从顶栏隐藏，可在此恢复显示")
-        if slot in self._visibility_errors:
-            lines.append(self._visibility_errors[slot])
-        if slot in self._name_errors:
-            lines.append(self._name_errors[slot])
+        if in_settings:
+            if slot in self._hidden:
+                lines.append("已从顶栏隐藏，可在此恢复显示")
+            if slot in self._visibility_errors:
+                lines.append(self._visibility_errors[slot])
+            if slot in self._name_errors:
+                lines.append(self._name_errors[slot])
         if slot in self._busy:
             lines.append("正在查询或等待登录…")
         elif slot in self._errors:
@@ -172,9 +184,15 @@ class CodexUsageMenu:
             if snapshot.account_id and identities.count(snapshot.account_id) > 1:
                 lines.append("注意：与另一个位置登录了相同账户")
             window_lines = {window.line for window in snapshot.windows}
-            lines.extend(line for line in snapshot.lines if line not in window_lines)
-            if include_windows and "官方当前不允许使用套餐内额度" not in snapshot.lines:
-                for window in snapshot.windows:
+            pro = snapshot.plan in _PRO_PLANS
+            lines.extend(line for line in snapshot.lines if line not in window_lines
+                         and not (pro and line.startswith("5 小时：")))
+            allowed = "官方当前不允许使用套餐内额度" not in snapshot.lines
+            if (allowed and pro and not any(w.label == "每周" for w in snapshot.windows)
+                    and not any(line.startswith("每周：") for line in snapshot.lines)):
+                lines.append("每周额度未知")
+            if allowed and not in_settings:
+                for window in _detail_windows(snapshot):
                     lines.extend(window.detail_lines(self._now))
             lines.append(snapshot.fetched_at.astimezone(QUOTA_TIMEZONE).strftime("更新：%m-%d %H:%M:%S %Z"))
         else:
@@ -192,20 +210,27 @@ class CodexUsageMenu:
         if "官方当前不允许使用套餐内额度" in snapshot.lines:
             return "套餐额度当前不可用"
         quotas = []
-        five_hour = [w for w in snapshot.windows if is_five_hour_label(w.label)]
-        for window in five_hour or snapshot.windows:
+        pro = snapshot.plan in _PRO_PLANS
+        if pro:
+            primary = [w for w in snapshot.windows if w.label == "每周"]
+        else:
+            primary = [w for w in snapshot.windows if is_five_hour_label(w.label)] or snapshot.windows
+        for window in primary:
             period = window.label.replace("5 小时", "5h") if is_five_hour_label(window.label) else window.label
             progress = window.progress(self._now)
             quotas.append(f"{period} {progress.summary(compact=True) if progress else window.value_text}")
         if not snapshot.windows:
             available = [line for line in snapshot.lines if "：剩余" in line]
-            primary = [line for line in available if is_five_hour_label(line.split("：", 1)[0])]
-            for line in primary or available:
+            if pro:
+                available = [line for line in available if line.startswith("每周：")]
+            else:
+                available = [line for line in available if is_five_hour_label(line.split("：", 1)[0])] or available
+            for line in available:
                 quota, separator, _reset = line.rpartition(" · ")
                 quota = quota if separator else line
                 quotas.append(quota.replace("：剩余额度未知", "额度未知")
                               .replace("：剩余 ", "剩余 "))
-        summary = " / ".join(quotas) or "额度未知"
+        summary = " / ".join(quotas) or ("每周额度未知" if pro else "额度未知")
         if snapshot.account_id and sum(
             other.account_id == snapshot.account_id for other in self._snapshots.values()
         ) > 1:
@@ -232,29 +257,10 @@ class CodexUsageMenu:
             plan = snapshot.plan_label if snapshot else "套餐未知"
             item = Gtk.MenuItem(label=f"{self._name(slot)} · {plan} · {self._summary(slot)}")
             details = Gtk.Menu()
-            if snapshot:
-                details.append(Gtk.MenuItem(label=f"套餐：{plan} · {snapshot.account}"))
-                details.append(Gtk.SeparatorMenuItem())
             for line in self._slot_lines(slot):
                 # Disabled dbusmenu items are dimmed by GNOME, even if GTK CSS
                 # styles them. Information must retain normal menu contrast.
                 details.append(Gtk.MenuItem(label=line))
-            details.append(Gtk.SeparatorMenuItem())
-            hide = Gtk.MenuItem(label="从顶栏隐藏")
-            hide.connect("activate", self._toggle_visibility, slot)
-            details.append(hide)
-            rename = Gtk.MenuItem(label="重命名…")
-            rename.set_sensitive(self._delete_dialog is None)
-            rename.connect("activate", self._rename, slot)
-            details.append(rename)
-            login = Gtk.MenuItem(label="更换登录…")
-            login.set_sensitive(slot not in self._busy and self._dialog is None and self._logging_in is None and self._delete_dialog is None)
-            login.connect("activate", self._login, slot)
-            details.append(login)
-            delete = Gtk.MenuItem(label="删除账号…")
-            delete.set_sensitive(slot not in self._busy and self._dialog is None and self._logging_in is None and self._delete_dialog is None)
-            delete.connect("activate", self._delete, slot)
-            details.append(delete)
             item.set_submenu(details)
             self._items.append(item)
         if self._items:
@@ -359,10 +365,10 @@ class CodexUsageMenu:
                 if updated:
                     identity.pack_end(self._panel_label(updated, "quota-caption"), False, False, 0)
                 card.pack_start(identity, False, False, 0)
-            windows = snapshot.windows if available else ()
+            windows = _detail_windows(snapshot) if available else ()
             add_windows(card, windows, Gtk, self._panel_css, self._now)
 
-            for line in self._slot_lines(slot, include_windows=False):
+            for line in self._slot_lines(slot, in_settings=True):
                 if line == updated:
                     continue
                 card.pack_start(self._panel_label(line, "quota-caption"), False, False, 0)

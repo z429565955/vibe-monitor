@@ -1,17 +1,60 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
 
 from vibe_monitor import __version__
+from vibe_monitor.codex_usage import UsageProgress
 
 
 ROOT = Path(__file__).resolve().parents[1]
+QUOTA_EXTENSION = ROOT / "packaging" / "gnome-shell" / "vibe-monitor-quotas@vibe-monitor.local"
 
 
 class PackagingStaticTests(unittest.TestCase):
+    def test_quota_extension_is_shipped_with_its_shell_metadata(self) -> None:
+        metadata = json.loads((QUOTA_EXTENSION / "metadata.json").read_text())
+        self.assertEqual(QUOTA_EXTENSION.name, metadata["uuid"])
+        self.assertIn("50", metadata["shell-version"])
+        install = (ROOT / "debian" / "vibe-monitor.install").read_text()
+        self.assertIn(f"{QUOTA_EXTENSION.relative_to(ROOT)}/* usr/share/gnome-shell/extensions/{QUOTA_EXTENSION.name}/", install)
+        for asset in ("extension.js", "progress.js", "stylesheet.css"):
+            self.assertTrue((QUOTA_EXTENSION / asset).is_file())
+
+    @unittest.skipUnless(shutil.which("gjs"), "GNOME JavaScript runtime unavailable")
+    def test_quota_extension_understands_menu_labels_and_keeps_warnings(self) -> None:
+        summary = UsageProgress(45, 40).summary(compact=True)
+        rows = [
+            f"主力 · Plus · 5h {summary}",
+            f"工作 · Ultra 20x（$200） · 5h {UsageProgress(72, 40.1).summary(compact=True)} · 周余 38.5%",
+            f"账户 1 · Pro · 每周 {UsageProgress(100, None).summary(compact=True)}",
+            f"第三方模型 · 每周 · {UsageProgress(0, 100).summary()}",
+            f"5 小时 · {UsageProgress(82.25, 0).summary()}",
+            "立即刷新", "额度未知", "登录中…", "5小时 未知 · 1周 未知",
+            f"账户 1 · Plus · 5h {summary} · 重复登录",
+            f"账户 1 · Plus · 5h {summary} / 每周 {summary}",
+            f"账户 1 · Plus · 5h {summary} · 周余 101%",
+            "5 小时 · 预计已用 50% · 实际已用 10% · 剩余 10%",
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "check.js"
+            module = (QUOTA_EXTENSION / "progress.js").as_uri()
+            script.write_text(f'import {{parseProgress}} from "{module}";\n'
+                              'print(JSON.stringify(ARGV.map(parseProgress)));\n')
+            parsed = json.loads(subprocess.check_output(["gjs", "-m", str(script), *rows], text=True))
+        self.assertEqual({"title": "主力 · Plus", "period": "5h", "expected": 40, "used": 55,
+                          "remaining": 45}, parsed[0])
+        self.assertEqual(("38.5%", 40.1, 28), (parsed[1]["week"], parsed[1]["expected"], parsed[1]["used"]))
+        self.assertEqual(("每周", None, 0), (parsed[2]["period"], parsed[2]["expected"], parsed[2]["used"]))
+        self.assertEqual(("第三方模型 · 每周", 100), (parsed[3]["title"], parsed[3]["used"]))
+        self.assertEqual((0, 17.75), (parsed[4]["expected"], parsed[4]["used"]))
+        self.assertEqual([None] * (len(rows) - 5), parsed[5:])
+
     def test_python_debian_and_manpage_versions_match(self) -> None:
         project = tomllib.loads(
             (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -20,7 +63,7 @@ class PackagingStaticTests(unittest.TestCase):
         changelog = (ROOT / "debian" / "changelog").read_text(encoding="utf-8")
         manpage = (ROOT / "debian" / "vibe-monitor.1").read_text(encoding="utf-8")
 
-        self.assertEqual("0.40.0", version)
+        self.assertEqual("0.41.0", version)
         self.assertEqual(version, __version__)
         self.assertTrue(changelog.startswith(f"vibe-monitor ({version}) "))
         self.assertIn(f'"vibe-monitor {version}"', manpage.splitlines()[0])

@@ -2,6 +2,7 @@ packaging/systemd/vibe-monitor-daemon.service usr/lib/systemd/user/
 packaging/systemd/vibe-monitor-indicator.service usr/lib/systemd/user/
 packaging/autostart/vibe-monitor-indicator.desktop etc/xdg/autostart/
 packaging/applications/vibe-monitor.desktop usr/share/applications/
+packaging/gnome-shell/vibe-monitor-quotas@vibe-monitor.local/* usr/share/gnome-shell/extensions/vibe-monitor-quotas@vibe-monitor.local/
 src/vibe_monitor/assets/vibe-monitor-*.svg usr/share/icons/hicolor/scalable/apps/
 config.example.toml usr/share/doc/vibe-monitor/examples/
 docs/integrations.md usr/share/doc/vibe-monitor/

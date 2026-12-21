@@ -90,7 +90,19 @@ return an approval, inject a prompt, resume a session or handle Feishu text repl
 
 ### Quota monitoring, updated 2026-12-21
 
-The 0.40.0 menu and cards compare both providers on a linear time scale.
+Click the existing panel icon to view balances. Both providers' submenus are
+read-only. Quota windows, reset times, last readings and query warnings appear
+there. Open **设置 → 额度管理** for account identities and use **•••** on the
+card for account actions.
+
+The Debian package includes `vibe-monitor-quotas@vibe-monitor.local` for
+GNOME Shell 50 with Ubuntu AppIndicators. After the first installation, sign
+out and back in, then enable **Vibe Monitor Quotas** in Extensions. It draws
+bars from Vibe Monitor's existing menu labels without reading account files
+or contacting providers. Disabling it restores the text labels. Unsupported
+formats such as multiple windows on one line keep their text.
+
+The menu and cards compare both providers on a linear time scale.
 Expected use is 100 times the elapsed fraction of a window, using its reset
 timestamp and duration. Codex supplies `windowDurationMins`. Antigravity's
 `gemini-5h` and `3p-5h` span 300 minutes. The two weekly windows span 10,080
@@ -137,12 +149,9 @@ checks and preference edits only reload local data.
 Codex and Antigravity both support hiding an account from the top-bar menu while
 keeping its management card and restore button. Preferences persist separately
 from credentials, names and ordering. Validation uses synthetic accounts only.
-Since 0.36.3, each Antigravity account uses a concise summary such as
-`Gemini Ultra · 5小时 90% · 1周 80%`. The `Google AI` prefix is omitted from the
-plan name. Third-party model quotas, timestamps and the masked account email
-remain in details and quota management. Missing or stale Gemini windows remain
-explicitly unknown; another model's quota is never used in their place.
-Version 0.37.0 adds **名称与档位…** to each Gemini account card and submenu.
+Antigravity summaries omit the `Google AI` plan prefix. Details and cards show
+third-party model quotas and timestamps. Missing or stale Gemini windows remain
+explicitly unknown. Each Gemini account card offers **名称与档位…**.
 Names follow the Codex limit of 32 printable characters; clearing restores the
 default title. Ultra accounts can be marked locally as **5x ($100 tier)** or
 **20x ($200 tier)**. Both current official exports only report `Google AI Ultra`,
@@ -151,8 +160,7 @@ The [official Google announcement](https://blog.google/products-and-platforms/pr
 documents the two tiers; these are reference tiers, not a reading of the account's bill.
 Preferences are kept separately in private `display-<account-key>.json` files,
 survive incoming quota exports, and update both the menu and management card.
-The original official plan remains visible in account details. Manual Ultra
-labels are not applied if the official plan changes to another plan.
+Manual Ultra labels are not applied if the official plan changes to another plan.
 Version 0.38.0 adds **↑ 上移 / ↓ 下移** to Gemini cards, matching Codex.
 The private `display-order.json` records stable account keys; the menu and cards
 share this order, while quota exports, names, tiers and hidden states stay intact.
@@ -463,9 +471,13 @@ preserved during this upgrade.
 
 ### Codex CLI
 
-The top-bar dropdown displays each account's name, official plan (such as Pro / Plus), and five-hour remaining quota directly
-in its main menu. If the official response has no five-hour window, it displays the available windows with their actual periods, such as weekly, instead of an unknown five-hour balance. Account details retain normal menu contrast. Submenus contain weekly quotas, reset/update times, masked identity, rename,
-and login actions; **设置… → 额度管理**, a separate tab beside **常规**, contains live account cards with numeric remaining bars, reset/update times, rename/login actions, refresh and
+The dropdown shows the account name, official plan and current allowance.
+[Pro plans](https://help.openai.com/en/articles/20001516-managing-usage-with-gpt-6-astra-in-chatgpt-and-codex)
+use the weekly Codex allowance. For `pro`, `prolite` and `promax`, a missing
+weekly reading stays unknown. Separately named model limits remain in the
+details and cards. Other plans prefer a reported five-hour window and
+otherwise show the available periods. Account details retain normal menu contrast.
+**设置… → 额度管理**, a separate tab beside **常规**, contains live account cards with usage bars, reset/update times, rename/login actions, refresh and
 add-account buttons, which take effect immediately without saving notification settings.
 There is no separate quota window. Only official login stores appear; empty/name-only
 directories are omitted, and cancelling a new login removes its pending row.
@@ -491,7 +503,7 @@ and cards use the same display order, retained across refreshes and restarts.
 names and credentials never move. New logins append after existing accounts;
 deleting an account preserves the remaining relative order. Invalid or unwritable
 order data produces a visible error without hiding existing quota accounts.
-Account cards and submenus offer confirmed local removal (删除账号…). Confirmation
+Account cards in settings offer confirmed local removal (删除账号…). Confirmation
 removes only that monitor slot directory, including its login, name and cache;
 cancel preserves it. Active requests block deletion, failures remain visible, and
 the menu/cards update after success. Other slots and the normal Codex client

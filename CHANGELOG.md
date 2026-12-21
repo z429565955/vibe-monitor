@@ -4,6 +4,16 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.41.0 — 2026-12-21
+
+- 顶栏常驻区域保持原样。启用随 Debian 包提供的 GNOME Shell 50 扩展后，点开菜单就能看到 Codex 和 Gemini 的彩色额度条。展开账户可按周期查看，用量超出预计的部分显示为橙色。
+- 账户子菜单只读，保留额度、重置时间、更新时间和必要的查询提示。账户信息和管理操作统一放在 **设置 → 额度管理**。
+- Codex Pro 摘要只显示每周通用额度。单独的模型限额留在详情和管理卡片中，缺少周数据时显示未知。
+
+- The optional GNOME Shell 50 extension in the Debian package adds progress bars to Codex and Gemini rows and their per-window details. The panel itself stays compact. Orange highlights usage above the expected pace.
+- Account submenus now show only quota readings, timing and relevant warnings. Manage accounts and view masked identities under **Settings → Quota management**.
+- Show the weekly allowance for Codex Pro and keep separate model limits in details and cards. A missing weekly balance stays unknown.
+
 ## 0.40.0 — 2026-12-21
 
 - Codex 和 Antigravity 的顶栏、详情和额度管理同时显示预计已用、实际已用和剩余。进度条用竖线标出周期进度，用橙色标出超出预计的部分。点卡片右上角“•••”可展开账户操作。

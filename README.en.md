@@ -6,7 +6,7 @@
 
 Vibe Monitor is for Ubuntu users who work with several AI coding tools, projects, or subscription accounts. It brings scattered terminal and editor activity into one place so you can see **which agents are working, which need your attention, which turns have finished, and how much account quota remains**.
 
-Current application version: **0.40.0**. The native interface is primarily in Chinese. Both README files describe the same features.
+Current application version: **0.41.0**. The native interface is primarily in Chinese. Both README files describe the same features.
 
 **Current main uses a source-available license: personal and internal business use are free; resale or inclusion in paid products requires a paid commercial license.** Published version 0.38.0 and earlier versions retain their original MIT rights. See [usage and commercial licensing](COMMERCIAL_LICENSE.md#english).
 
@@ -36,7 +36,7 @@ These two top-bar images are **AI-generated illustrations** with a fictional clo
 
 Click the image to view it at full size.
 
-The dropdown and quota-management images use real GTK components with **fictional accounts and sample balances**. They contain no real login information. The menu image shows the dropdown component, not a full GNOME desktop capture.
+The dropdown comes from an isolated GNOME Shell 50 test desktop. The quota-management image uses GTK widgets. Both use **fictional accounts and sample balances**.
 
 ## What it helps with
 
@@ -74,7 +74,7 @@ The product targets **Ubuntu GNOME desktops**. The current release has been veri
 2. In the download directory, run:
 
    ```bash
-   sudo apt install ./vibe-monitor_0.40.0_all.deb
+   sudo apt install ./vibe-monitor_0.41.0_all.deb
    ```
 
 3. Open **Vibe Monitor** from the application menu, then open the top-bar icon → **Settings / 设置…**.
@@ -91,9 +91,13 @@ If the icon is missing, check that GNOME's AppIndicator extension is enabled. Th
 
 ## Account quotas
 
+The panel keeps the status icon and tool names. Click the icon for account balances and expand an account for usage, resets and updates by window. Account details are read-only. Open **Settings → Quota management → •••** on an account card to rename, change login, hide, remove or edit its tier as applicable.
+
+The Debian package includes **Vibe Monitor Quotas** for GNOME Shell 50 with Ubuntu AppIndicators. After the first install, sign out and back in, then enable it in Extensions or run `gnome-extensions enable vibe-monitor-quotas@vibe-monitor.local`. If the extension is disabled or unsupported, the dropdown keeps the text readings and settings still show progress bars.
+
 The menu, account details and quota cards compare **expected usage, actual usage and remaining quota**. Expected usage follows elapsed time in the current window. Two hours into a five-hour window, expected usage is 40%. At 55% actual usage, you are 15 percentage points ahead of that pace with 45% remaining.
 
-The filled bar shows actual usage. A vertical mark shows expected usage and the orange segment highlights any excess. The estimate updates locally every minute. Actual usage comes from the last official reading. Missing or inconsistent timing shows an em dash for the estimate. Click **•••** on a card to open its account controls.
+The filled bar shows actual usage. A vertical mark shows expected usage and the orange segment highlights any excess. The estimate updates locally every minute. Actual usage comes from the last official reading. Missing or inconsistent timing shows an em dash for the estimate.
 
 ### Codex
 
@@ -101,7 +105,7 @@ Open **Settings → Quota management → Add account / 设置 → 额度管理 �
 
 - Rename, move up/down, hide/restore, or remove an account's Vibe Monitor login.
 - Quotas refresh at startup and every **hour**. “Refresh now” updates them too.
-- The summary prefers the five-hour window. If the official response only contains another period, that actual period is shown; a weekly allowance is never relabeled as five-hour quota.
+- [Codex Pro has a weekly allowance](https://help.openai.com/en/articles/20001516-managing-usage-with-gpt-6-astra-in-chatgpt-and-codex). Its summary shows weekly usage or an unknown balance if the weekly reading is missing. Separate model limits appear in the details. Other plans prefer a reported five-hour window and otherwise show the available periods.
 - Details and account cards show all reported windows, reset times, and update times in UTC+8.
 
 The official Codex CLI must be installed. Each monitor slot uses a separate official login directory, leaving your normal Codex client's login in place.

@@ -12,6 +12,9 @@ test -f /usr/lib/systemd/user/vibe-monitor-daemon.service
 test -f /usr/lib/systemd/user/vibe-monitor-indicator.service
 test -f /usr/share/applications/vibe-monitor.desktop
 test -f /usr/share/icons/hicolor/scalable/apps/vibe-monitor-idle.svg
+for asset in metadata.json extension.js progress.js stylesheet.css; do
+    test -s "/usr/share/gnome-shell/extensions/vibe-monitor-quotas@vibe-monitor.local/$asset"
+done
 vibe-monitor integrations >/dev/null
 
 smoke_root="$(mktemp -d)"

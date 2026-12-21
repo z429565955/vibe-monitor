@@ -1,0 +1,7 @@
+{
+  "uuid": "vibe-monitor-quotas@vibe-monitor.local",
+  "name": "Vibe Monitor Quotas",
+  "description": "Add usage bars to the existing Vibe Monitor menu in Ubuntu AppIndicators.",
+  "shell-version": ["50"],
+  "version": 1
+}

@@ -420,7 +420,7 @@ class QuotaMenuTests(unittest.TestCase):
         menu = CodexUsageMenu(Gtk, None, root)
         root.append(MenuItem("设置"))
         panel = menu.build_account_panel()
-        snapshots = {slot: UsageSnapshot(str(slot), str(slot), (f"5 小时：剩余 {slot * 10}%",),
+        snapshots = {slot: UsageSnapshot(str(slot), str(slot), (f"每周：剩余 {slot * 10}%",),
                                         datetime.now(), "pro") for slot in (1, 2, 3)}
         menu._snapshots.update(snapshots)
         menu._render()
@@ -431,7 +431,7 @@ class QuotaMenuTests(unittest.TestCase):
             callback(up, *args)
         self.assertEqual([3, 1, 2], menu._slots)
         self.assertEqual(["us", "SH", "jp"], [card.children[0].children[0].label for card in panel.children])
-        self.assertEqual(["us · Pro · 5 小时剩余 30%", "SH · Pro · 5 小时剩余 10%", "jp · Pro · 5 小时剩余 20%"],
+        self.assertEqual(["us · Pro · 每周剩余 30%", "SH · Pro · 每周剩余 10%", "jp · Pro · 每周剩余 20%"],
                          [item.label for item in root.children[1:4]])
         self.assertEqual("状态", root.children[0].label)
         self.assertEqual("设置", root.children[-1].label)
@@ -469,10 +469,10 @@ class QuotaMenuTests(unittest.TestCase):
         menu._busy = {slot: threading.Event() for slot in (1, 2, 3)}
         menu._move(None, 3, -1)
         for slot in (2, 3, 1):
-            menu._finished(slot, UsageSnapshot(str(slot), str(slot), (f"5 小时：剩余 {slot}%",),
+            menu._finished(slot, UsageSnapshot(str(slot), str(slot), (f"每周：剩余 {slot}%",),
                                               datetime.now(), "pro"), None, False)
         self.assertEqual([1, 3, 2], menu._slots)
-        self.assertEqual(["账户 1 · Pro · 5 小时剩余 1%", "账户 3 · Pro · 5 小时剩余 3%", "账户 2 · Pro · 5 小时剩余 2%"],
+        self.assertEqual(["账户 1 · Pro · 每周剩余 1%", "账户 3 · Pro · 每周剩余 3%", "账户 2 · Pro · 每周剩余 2%"],
                          [item.label for item in menu.menu.children[:3]])
         with patch.object(menu, "_run") as run:
             menu.refresh()
@@ -552,21 +552,28 @@ class QuotaMenuTests(unittest.TestCase):
                 setattr(menu, field, None)
         self.assertEqual((), read_slot_order())
 
-    def test_main_menu_displays_named_account_quota_with_details_and_actions(self):
+    def test_main_menu_is_read_only_and_account_actions_stay_in_settings(self):
         save_slot_name(1, "主力")
         menu = CodexUsageMenu(Gtk, None)
         menu._snapshots[1] = UsageSnapshot("test", "a", ("5 小时：剩余 28%", "每周：剩余 98%"), datetime.now(), "pro")
         menu._render()
         item = menu.menu.get_children()[0]
-        self.assertEqual("主力 · Pro · 5 小时剩余 28%", item.label)
+        self.assertEqual("主力 · Pro · 每周剩余 98%", item.label)
         self.assertTrue(item.sensitive)
         self.assertNotIn("activate", item.signals)
         details = item.submenu.get_children()
-        self.assertIn("每周：剩余 98%", [child.label for child in details])
+        self.assertEqual(["每周：剩余 98%"], [child.label for child in details[:-1]])
+        self.assertTrue(details[-1].label.startswith("更新："))
         self.assertTrue(all(child.sensitive for child in details))
-        self.assertEqual((menu._rename, (1,)), details[-3].signals["activate"])
-        self.assertEqual((menu._login, (1,)), details[-2].signals["activate"])
-        self.assertEqual((menu._delete, (1,)), details[-1].signals["activate"])
+        self.assertTrue(all("activate" not in child.signals for child in details))
+        card = menu.build_account_panel().children[0]
+        actions = {button.label: button.signals["clicked"] for button in card.children[1].children}
+        self.assertEqual({
+            "重命名…": (menu._rename, (1,)),
+            "更换登录…": (menu._login, (1,)),
+            "删除账号…": (menu._delete, (1,)),
+            "从顶栏隐藏": (menu._toggle_visibility, (1,)),
+        }, actions)
         self.assertNotIn("Codex 额度管理", [child.label for child in menu.menu.get_children()])
 
     def test_remove_deletes_only_selected_store_without_following_inner_links(self):
@@ -639,7 +646,9 @@ class QuotaMenuTests(unittest.TestCase):
         menu = CodexUsageMenu(Gtk, None)
         menu._busy[1] = threading.Event()
         menu._render()
-        self.assertFalse(menu.menu.get_children()[0].submenu.get_children()[-1].sensitive)
+        card = menu.build_account_panel().children[0]
+        delete = next(button for button in card.children[1].children if button.label == "删除账号…")
+        self.assertFalse(delete.sensitive)
         menu._delete(None, 1)
         self.assertIsNone(menu._delete_dialog)
         menu._busy.clear()
@@ -687,6 +696,40 @@ class QuotaMenuTests(unittest.TestCase):
         item = menu.menu.get_children()[0]
         self.assertEqual("账户 1 · 套餐未知 · 5 小时剩余 28% / Extra · 5 小时剩余 87.5%", item.label)
         self.assertTrue(set(lines).issubset({child.label for child in item.submenu.get_children()}))
+
+    def test_pro_shows_weekly_allowance_and_keeps_model_limits_in_details_only(self):
+        now = datetime.now(timezone.utc)
+        short = {"usedPercent": 72, "windowDurationMins": 300}
+        data = {"rateLimitsByLimitId": {
+            "codex": {"primary": short, "secondary": {**WEEK, "resetsAt": (now + timedelta(hours=84)).timestamp()}},
+            "model": {"limitName": "Extra", "primary": {**short, "usedPercent": 13}},
+        }}
+        menu = CodexUsageMenu(Gtk, None)
+        panel = menu.build_account_panel()
+
+        def labels(widget):
+            return [widget.label] + [text for child in getattr(widget, "children", ()) for text in labels(child)]
+
+        for plan in ("pro", "prolite", "promax"):
+            with self.subTest(plan=plan):
+                menu._finished(1, UsageSnapshot("test", "a", quota_lines(data), now, plan, quota_windows(data)), None, False)
+                item = menu._items[0]
+                self.assertTrue(item.label.endswith("每周 预计已用 50% · 实际已用 2% · 余 98%"))
+                details = [child.label for child in item.submenu.get_children()]
+                self.assertTrue(any(line.startswith("Extra · 5 小时 · ") for line in details))
+                self.assertFalse(any(line.startswith("5 小时") for line in details))
+                self.assertIn("每周", labels(panel))
+                self.assertIn("Extra · 5 小时", labels(panel))
+                self.assertNotIn("5 小时", labels(panel))
+
+    def test_pro_never_converts_a_short_window_into_a_weekly_balance(self):
+        menu = CodexUsageMenu(Gtk, None)
+        data = {"rateLimits": {"primary": {"usedPercent": 72, "windowDurationMins": 300}}}
+        for windows in ((), quota_windows(data)):
+            menu._finished(1, UsageSnapshot("test", "a", quota_lines(data), datetime.now(), "pro", windows), None, False)
+            self.assertEqual("账户 1 · Pro · 每周额度未知", menu._items[0].label)
+            self.assertIn("每周额度未知", menu._slot_lines(1))
+            self.assertFalse(any("28%" in line for line in menu._slot_lines(1)))
 
     def test_summary_uses_available_windows_and_preserves_unknown_restricted_and_busy_states(self):
         menu = CodexUsageMenu(Gtk, None)
@@ -763,7 +806,7 @@ class QuotaMenuTests(unittest.TestCase):
                                             "resetsAt": (now + timedelta(hours=3)).timestamp()}}}
         menu = CodexUsageMenu(Gtk, None)
         panel = menu.build_account_panel()
-        menu._snapshots[1] = UsageSnapshot("test", "a", quota_lines(data), now, "pro", quota_windows(data))
+        menu._snapshots[1] = UsageSnapshot("test", "a", quota_lines(data), now, "plus", quota_windows(data))
         with patch("vibe_monitor.codex_usage_menu.datetime") as clock, patch.object(menu, "refresh") as query:
             clock.now.return_value = now
             menu._render()
@@ -805,7 +848,7 @@ class QuotaMenuTests(unittest.TestCase):
         (slot_directory(1) / "display-name.txt").write_bytes(b"\xff")
         menu = CodexUsageMenu(Gtk, None)
         self.assertEqual("账户 1", menu._name(1))
-        self.assertTrue(any("名称读取失败" in line for line in menu._slot_lines(1)))
+        self.assertTrue(any("名称读取失败" in line for line in menu._slot_lines(1, in_settings=True)))
 
     def test_failed_refresh_hides_old_percent_and_marks_last_success(self):
         menu = CodexUsageMenu(Gtk, None)
@@ -822,9 +865,9 @@ class QuotaMenuTests(unittest.TestCase):
         menu = CodexUsageMenu(Gtk, None)
         for plan, expected in ((None, "套餐未知"), ("plus", "Plus"), ("pro", "Pro"), ("prolite", "Pro Lite")):
             with self.subTest(plan=plan):
-                menu._snapshots[1] = UsageSnapshot("test", "a", ("5 小时：剩余 100%",), datetime.now(), plan)
+                menu._snapshots[1] = UsageSnapshot("test", "a", ("每周：剩余 100%",), datetime.now(), plan)
                 menu._render()
-                self.assertEqual(f"Pro 工作 · {expected} · 5 小时剩余 100%", menu.menu.get_children()[0].label)
+                self.assertEqual(f"Pro 工作 · {expected} · 每周剩余 100%", menu.menu.get_children()[0].label)
 
     def test_quota_times_use_utc8_across_date_boundary_in_menu_and_cards(self):
         instant = datetime(2026, 10, 14, 20, 5, 6, tzinfo=timezone.utc)
