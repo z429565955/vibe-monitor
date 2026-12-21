@@ -4,6 +4,11 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.41.1 — 2026-12-21
+
+- 修复顶栏服务启动或重启时，Ubuntu 稍晚提供图标标识导致额度条偶尔只显示文字的问题。
+- Keep quota bars visible when Ubuntu registers the panel icon before its identifier arrives on startup or restart.
+
 ## 0.41.0 — 2026-12-21
 
 - 顶栏常驻区域保持原样。启用随 Debian 包提供的 GNOME Shell 50 扩展后，点开菜单就能看到 Codex 和 Gemini 的彩色额度条。展开账户可按周期查看，用量超出预计的部分显示为橙色。

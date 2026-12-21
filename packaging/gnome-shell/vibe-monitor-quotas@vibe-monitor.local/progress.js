@@ -1,3 +1,10 @@
+// AppIndicators registers the panel role before the asynchronous D-Bus
+// properties arrive. Only use Ayatana's exact item path while Id is pending.
+export function isVibeIndicator(role, id) {
+    return role.startsWith('appindicator-') &&
+        (id === 'vibe-monitor' || (!id && role.endsWith('@/org/ayatana/NotificationItem/vibe_monitor')));
+}
+
 // Match only the complete UsageProgress.summary() formats. All other menu
 // items (including warnings and multi-window summaries) keep their GTK text.
 export function parseProgress(text) {

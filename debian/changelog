@@ -1,3 +1,10 @@
+vibe-monitor (0.41.1) UNRELEASED; urgency=medium
+
+  * Attach quota bars to the Vibe Monitor Ayatana item when Shell
+    registers its panel role before the D-Bus Id property arrives.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Mon, 21 Dec 2026 09:57:13 +0800
+
 vibe-monitor (0.41.0) UNRELEASED; urgency=medium
 
   * Draw quota progress in the existing dropdown and account details

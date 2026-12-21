@@ -44,7 +44,11 @@ class PackagingStaticTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             script = Path(directory) / "check.js"
             module = (QUOTA_EXTENSION / "progress.js").as_uri()
-            script.write_text(f'import {{parseProgress}} from "{module}";\n'
+            script.write_text(f'import {{isVibeIndicator, parseProgress}} from "{module}";\n'
+                              'const role = "appindicator-:1.27@/org/ayatana/NotificationItem/vibe_monitor";\n'
+                              'if (!isVibeIndicator(role, null) || !isVibeIndicator(role, "vibe-monitor") ||\n'
+                              '    isVibeIndicator(role, "other") || isVibeIndicator(role + "_other", null) ||\n'
+                              '    isVibeIndicator("other", "vibe-monitor")) throw Error("indicator matching");\n'
                               'print(JSON.stringify(ARGV.map(parseProgress)));\n')
             parsed = json.loads(subprocess.check_output(["gjs", "-m", str(script), *rows], text=True))
         self.assertEqual({"title": "主力 · Plus", "period": "5h", "expected": 40, "used": 55,
@@ -63,7 +67,7 @@ class PackagingStaticTests(unittest.TestCase):
         changelog = (ROOT / "debian" / "changelog").read_text(encoding="utf-8")
         manpage = (ROOT / "debian" / "vibe-monitor.1").read_text(encoding="utf-8")
 
-        self.assertEqual("0.41.0", version)
+        self.assertEqual("0.41.1", version)
         self.assertEqual(version, __version__)
         self.assertTrue(changelog.startswith(f"vibe-monitor ({version}) "))
         self.assertIn(f'"vibe-monitor {version}"', manpage.splitlines()[0])

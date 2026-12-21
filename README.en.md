@@ -6,7 +6,7 @@
 
 Vibe Monitor is for Ubuntu users who work with several AI coding tools, projects, or subscription accounts. It brings scattered terminal and editor activity into one place so you can see **which agents are working, which need your attention, which turns have finished, and how much account quota remains**.
 
-Current application version: **0.41.0**. The native interface is primarily in Chinese. Both README files describe the same features.
+Current application version: **0.41.1**. The native interface is primarily in Chinese. Both README files describe the same features.
 
 **Current main uses a source-available license: personal and internal business use are free; resale or inclusion in paid products requires a paid commercial license.** Published version 0.38.0 and earlier versions retain their original MIT rights. See [usage and commercial licensing](COMMERCIAL_LICENSE.md#english).
 
@@ -74,7 +74,7 @@ The product targets **Ubuntu GNOME desktops**. The current release has been veri
 2. In the download directory, run:
 
    ```bash
-   sudo apt install ./vibe-monitor_0.41.0_all.deb
+   sudo apt install ./vibe-monitor_0.41.1_all.deb
    ```
 
 3. Open **Vibe Monitor** from the application menu, then open the top-bar icon → **Settings / 设置…**.

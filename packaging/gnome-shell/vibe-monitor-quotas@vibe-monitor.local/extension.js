@@ -5,7 +5,7 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {parseProgress} from './progress.js';
+import {isVibeIndicator, parseProgress} from './progress.js';
 
 function paintBar(area, {expected, used}) {
     const cr = area.get_context();
@@ -108,8 +108,7 @@ export default class VibeMonitorQuotas extends Extension {
 
     _findIndicator() {
         for (const [role, icon] of Object.entries(Main.panel.statusArea)) {
-            if (role.startsWith('appindicator-') && icon?._indicator?.id === 'vibe-monitor' &&
-                icon.menu?.box)
+            if (icon?.menu?.box && isVibeIndicator(role, icon._indicator?.id))
                 this._watchMenu(icon.menu.box, true);
         }
     }
