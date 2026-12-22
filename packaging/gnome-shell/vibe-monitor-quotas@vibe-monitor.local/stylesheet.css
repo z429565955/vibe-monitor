@@ -1,21 +1,20 @@
 .vibe-monitor-quota {
-    spacing: 0.75em;
+    spacing: 0.25em;
     font-size: 0.95em;
 }
 
+.vibe-monitor-quota-line {
+    spacing: 0.75em;
+}
+
 .vibe-monitor-quota-name {
-    min-width: 9.5em;
-    max-width: 16em;
+    max-width: 15em;
     font-weight: bold;
 }
 
-.vibe-monitor-quota-period {
-    min-width: 2.1em;
-}
-
 .vibe-monitor-quota-bar {
-    width: 8em;
-    height: 1.25em;
+    min-width: 9.5em;
+    height: 1.55em;
 }
 
 .vibe-monitor-quota-expected,
@@ -23,16 +22,32 @@
     min-width: 5.25em;
 }
 
-.vibe-monitor-quota-usage {
+.vibe-monitor-quota-usage,
+.vibe-monitor-quota-left {
     font-weight: bold;
 }
 
-.vibe-monitor-quota-left {
-    min-width: 4em;
+.vibe-monitor-quota-week {
+    font-weight: normal;
 }
 
-.vibe-monitor-quota-week {
-    min-width: 5.3em;
+.vibe-monitor-quota-window {
+    spacing-columns: 0.48em;
+    spacing-rows: 0.25em;
+    font-feature-settings: "tnum";
+}
+
+.vibe-monitor-quota-period {
+    min-width: 2em;
+}
+
+.vibe-monitor-quota-window .vibe-monitor-quota-bar {
+    min-width: 6em;
+}
+
+.vibe-monitor-quota-window .vibe-monitor-quota-expected,
+.vibe-monitor-quota-window .vibe-monitor-quota-usage {
+    min-width: 0;
 }
 
 .popup-menu-item.vibe-monitor-account:open,

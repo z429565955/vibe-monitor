@@ -24,6 +24,10 @@ from .antigravity_usage_menu import AntigravityUsageMenu
 from .model import MonitorState
 
 
+_QUOTA_EXTENSION = "vibe-monitor-quotas@vibe-monitor.local"
+_QUOTA_EXTENSION_DIR = Path("/usr/share/gnome-shell/extensions") / _QUOTA_EXTENSION
+
+
 @dataclass(frozen=True, slots=True)
 class StatePresentation:
     """User-facing presentation for one aggregate monitor state."""
@@ -219,6 +223,64 @@ def _status_notifier_watcher_available(Gio: Any, GLib: Any) -> bool:
         return False
 
 
+def _prepare_quota_extension(Gio: Any, GLib: Any) -> int:
+    """Enable our bundled GNOME extension. Return the session renderer version, or zero for text."""
+    if "GNOME" not in os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":"):
+        return 0
+    if not (_QUOTA_EXTENSION_DIR / "metadata.json").is_file():
+        return 0
+    # A per-user extension can shadow the system copy with the same UUID.
+    if os.path.lexists(Path(GLib.get_user_data_dir()) / "gnome-shell/extensions" / _QUOTA_EXTENSION):
+        return 0
+    source = Gio.SettingsSchemaSource.get_default()
+    schema = source.lookup("org.gnome.shell", True) if source else None
+    if not schema:
+        return 0
+    settings = Gio.Settings.new_full(schema, None, None)
+    if (settings.get_boolean("disable-user-extensions")
+            or _QUOTA_EXTENSION in settings.get_strv("disabled-extensions")):
+        return 0
+
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        interface = "org.gnome.Shell.Extensions"
+        version, = bus.call_sync(
+            "org.gnome.Shell", "/org/gnome/Shell", "org.freedesktop.DBus.Properties", "Get",
+            GLib.Variant("(ss)", (interface, "ShellVersion")), None,
+            Gio.DBusCallFlags.NO_AUTO_START, 1000, None,
+        ).unpack()
+        if version.split(".")[0] != "50":
+            return 0
+        info, = bus.call_sync(
+            "org.gnome.Shell", "/org/gnome/Shell", interface, "GetExtensionInfo",
+            GLib.Variant("(s)", (_QUOTA_EXTENSION,)), None,
+            Gio.DBusCallFlags.NO_AUTO_START, 1000, None,
+        ).unpack()
+    except GLib.Error as exc:
+        record_diagnostic("indicator", "quota_extension_unavailable", error=exc)
+        return 0
+    if info and info.get("path") != str(_QUOTA_EXTENSION_DIR):
+        return 0
+
+    # Shell discovers newly installed system extensions at login. Adding our
+    # UUID here also activates an already discovered extension in this session.
+    enabled = settings.get_strv("enabled-extensions")
+    if _QUOTA_EXTENSION not in enabled:
+        if not info.get("canChange", True) or not settings.is_writable("enabled-extensions"):
+            record_diagnostic("indicator", "quota_extension_locked")
+            return 0
+        if not settings.set_strv("enabled-extensions", [*enabled, _QUOTA_EXTENSION]):
+            record_diagnostic("indicator", "quota_extension_enable_failed")
+            return 0
+        Gio.Settings.sync()
+        record_diagnostic("indicator", "quota_extension_requested")
+    if not info or info.get("error"):
+        record_diagnostic("indicator", "quota_extension_error" if info else "quota_extension_pending_login")
+        return 0
+    # A package update cannot replace JavaScript already loaded by Shell.
+    return int(info.get("version", 0))
+
+
 def _warn_missing_status_notifier_host() -> None:
     message = (
         "Ubuntu AppIndicator host is missing or disabled. "
@@ -273,6 +335,7 @@ class IndicatorController:
         demo_state_provider: Callable[[], MonitorState | None] = read_demo_state,
         demo_state_setter: Callable[[MonitorState | None], None] = set_demo_state,
         poll_interval_seconds: float = _DEFAULT_POLL_INTERVAL_SECONDS,
+        quota_extension_version: int = 0,
     ) -> None:
         self._Gtk = Gtk
         self._GLib = GLib
@@ -322,13 +385,17 @@ class IndicatorController:
         self._menu.append(self._status_item)
         self._menu.append(self._details_item)
         self._menu.append(Gtk.SeparatorMenuItem())
-        self._codex_usage = CodexUsageMenu(Gtk, GLib, self._menu)
+        self._codex_usage = CodexUsageMenu(
+            Gtk, GLib, self._menu, legacy_layout=0 < quota_extension_version < 4,
+        )
         self._menu.append(self._refresh_item)
         self._menu.append(self._clear_errors_item)
         self._menu.append(Gtk.SeparatorMenuItem())
         self._menu.append(self._settings_item)
         self._menu.append(self._quit_item)
-        self._antigravity_usage = AntigravityUsageMenu(Gtk, GLib, self._menu, before_item=self._refresh_item)
+        self._antigravity_usage = AntigravityUsageMenu(
+            Gtk, GLib, self._menu, before_item=self._refresh_item, extension_version=quota_extension_version,
+        )
         self._menu.show_all()
         self._indicator.set_menu(self._menu)
 
@@ -530,6 +597,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             GLib=GLib,
             AppIndicator=AppIndicator,
             poll_interval_seconds=args.poll_interval,
+            quota_extension_version=_prepare_quota_extension(Gio, GLib),
         )
         controller.start()
     except IndicatorDependencyError as exc:

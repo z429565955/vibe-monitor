@@ -6,7 +6,7 @@
 
 Vibe Monitor is for Ubuntu users who work with several AI coding tools, projects, or subscription accounts. It brings scattered terminal and editor activity into one place so you can see **which agents are working, which need your attention, which turns have finished, and how much account quota remains**.
 
-Current application version: **0.41.1**. The native interface is primarily in Chinese. Both README files describe the same features.
+Current application version: **0.44.0**. The native interface is primarily in Chinese. Both README files describe the same features.
 
 **Current main uses a source-available license: personal and internal business use are free; resale or inclusion in paid products requires a paid commercial license.** Published version 0.38.0 and earlier versions retain their original MIT rights. See [usage and commercial licensing](COMMERCIAL_LICENSE.md#english).
 
@@ -74,7 +74,7 @@ The product targets **Ubuntu GNOME desktops**. The current release has been veri
 2. In the download directory, run:
 
    ```bash
-   sudo apt install ./vibe-monitor_0.41.1_all.deb
+   sudo apt install ./vibe-monitor_0.44.0_all.deb
    ```
 
 3. Open **Vibe Monitor** from the application menu, then open the top-bar icon → **Settings / 设置…**.
@@ -93,7 +93,11 @@ If the icon is missing, check that GNOME's AppIndicator extension is enabled. Th
 
 The panel keeps the status icon and tool names. Click the icon for account balances and expand an account for usage, resets and updates by window. Account details are read-only. Open **Settings → Quota management → •••** on an account card to rename, change login, hide, remove or edit its tier as applicable.
 
-The Debian package includes **Vibe Monitor Quotas** for GNOME Shell 50 with Ubuntu AppIndicators. After the first install, sign out and back in, then enable it in Extensions or run `gnome-extensions enable vibe-monitor-quotas@vibe-monitor.local`. If the extension is disabled or unsupported, the dropdown keeps the text readings and settings still show progress bars.
+Codex shows the account, plan, window and remaining quota above the usage bar. Gemini groups five-hour and weekly readings under one account heading.
+
+On GNOME Shell 50 with Ubuntu AppIndicators, the indicator automatically enables **Vibe Monitor Quotas** from the Debian package for the current user. While the extension awaits discovery, the menu shows numbers. Sessions with an older extension keep their native bars and weekly balance until the new layout loads on the next login.
+
+Turn off **Vibe Monitor Quotas** in GNOME Extensions to use text readings in the dropdown. The indicator respects that choice and the bars in Settings remain available.
 
 The menu, account details and quota cards compare **expected usage, actual usage and remaining quota**. Expected usage follows elapsed time in the current window. Two hours into a five-hour window, expected usage is 40%. At 55% actual usage, you are 15 percentage points ahead of that pace with 45% remaining.
 
@@ -101,7 +105,9 @@ The filled bar shows actual usage. A vertical mark shows expected usage and the 
 
 ### Codex
 
-Open **Settings → Quota management → Add account / 设置 → 额度管理 → 添加账户…** and complete the official browser login. Each logged-in account gets a row; there is no three-account limit.
+Open **Settings → Quota management → Add account / 设置 → 额度管理 → 添加账户…** and complete the official browser login. The list adapts to the number of signed-in accounts.
+
+The menu and settings use [Codex's own labels](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/subscription.rs) for Pro 100, Pro 200 and Pro 500. Vibe Monitor reads `planType` automatically and never accesses billing records.
 
 - Rename, move up/down, hide/restore, or remove an account's Vibe Monitor login.
 - Quotas refresh at startup and every **hour**. “Refresh now” updates them too.
@@ -112,9 +118,9 @@ The official Codex CLI must be installed. Each monitor slot uses a separate offi
 
 ### Gemini / Antigravity
 
-After restarting the official `agy` CLI, accounts appear when its `statusLine` exports their quotas. The dropdown compares Gemini's **five-hour usage** and shows the weekly balance. Details and quota cards also compare weekly and third-party model usage.
+After restarting the official `agy` CLI, accounts appear when its `statusLine` exports their quotas. The dropdown shows separate **five-hour and weekly bars** with expected usage, actual usage and remaining quota. Missing or disabled periods are marked individually. Click the account once for reset times and third-party model quotas.
 
-- **Name and tier / 名称与档位…:** set a custom name and manually distinguish Ultra 5x ($100 tier) from Ultra 20x ($200 tier).
+- Use **Name and tier / 名称与档位…** to set a custom name and choose Ultra 5x or Ultra 20x.
 - **Move up / down / ↑ 上移 / ↓ 下移:** save order immediately and update the top-bar menu. Hidden accounts keep their position.
 - **Hide / restore:** keep an account card in settings while hiding its menu row.
 - **Remove from list / 从列表移除…** clears the local quota, name, tier, hidden preference and order entry after confirmation. Only a marker keyed by the email hash remains to prevent automatic reappearance. The Google account and agy sign-in stay intact.

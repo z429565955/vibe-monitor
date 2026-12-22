@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -7,6 +9,8 @@ from unittest.mock import Mock, patch
 from vibe_monitor.indicator import (
     IndicatorController,
     STATE_PRESENTATIONS,
+    _QUOTA_EXTENSION,
+    _prepare_quota_extension,
     build_argument_parser,
     coerce_monitor_state,
     format_active_provider_label,
@@ -16,6 +20,97 @@ from vibe_monitor.indicator import (
     state_from_snapshot,
 )
 from vibe_monitor.model import MonitorState
+
+
+class QuotaExtensionTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.extension = self.root / "system" / _QUOTA_EXTENSION
+        self.extension.mkdir(parents=True)
+        (self.extension / "metadata.json").touch()
+        self.enterContext(patch("vibe_monitor.indicator._QUOTA_EXTENSION_DIR", self.extension))
+        self.enterContext(patch.dict(os.environ, XDG_CURRENT_DESKTOP="ubuntu:GNOME"))
+        self.log = self.enterContext(patch("vibe_monitor.indicator.record_diagnostic"))
+        self.gio = Mock()
+        self.glib = Mock(Error=RuntimeError)
+        self.glib.get_user_data_dir.return_value = str(self.root / "user")
+        self.prefs = self.gio.Settings.new_full.return_value
+        self.prefs.get_boolean.return_value = False
+        self.prefs.is_writable.return_value = True
+        self.values = {"enabled-extensions": ["ubuntu-appindicators@ubuntu.com", "my-other-extension"],
+                       "disabled-extensions": ["other-disabled"]}
+        self.prefs.get_strv.side_effect = self.values.__getitem__
+        self.info = {"path": str(self.extension), "canChange": True, "version": 4.0}
+
+    def prepare(self, version="50.1"):
+        def call(_name, _path, _iface, method, *_args):
+            reply = Mock()
+            reply.unpack.return_value = (version if method == "Get" else self.info,)
+            return reply
+
+        self.gio.bus_get_sync.return_value.call_sync.side_effect = call
+        return _prepare_quota_extension(self.gio, self.glib)
+
+    def test_installed_extension_is_enabled_without_replacing_other_extensions(self):
+        self.assertEqual(4, self.prepare())
+        self.prefs.set_strv.assert_called_once_with(
+            "enabled-extensions", self.values["enabled-extensions"] + [_QUOTA_EXTENSION])
+        self.gio.Settings.sync.assert_called_once_with()
+
+    def test_undiscovered_extension_gets_queued_once_and_keeps_two_line_labels(self):
+        self.info = {}
+        self.assertFalse(self.prepare())
+        self.values["enabled-extensions"].append(_QUOTA_EXTENSION)
+        self.assertFalse(self.prepare())
+        self.info = {"path": str(self.extension), "state": 1, "enabled": True, "version": 4.0}
+        self.assertEqual(4, self.prepare())
+        self.prefs.set_strv.assert_called_once()
+
+    def test_loaded_renderer_version_controls_menu_format_until_next_login(self):
+        self.values["enabled-extensions"].append(_QUOTA_EXTENSION)
+        self.info.update(enabled=True, state=1)
+        for version in (2.0, 3.0, 4.0, 5.0, 6.0):
+            self.info["version"] = version
+            self.assertEqual(int(version), self.prepare())
+        self.prefs.set_strv.assert_not_called()
+
+    def test_explicit_disable_global_disable_and_policy_are_respected(self):
+        self.values["disabled-extensions"].append(_QUOTA_EXTENSION)
+        self.assertFalse(self.prepare())
+        self.values["disabled-extensions"].pop()
+        self.prefs.get_boolean.return_value = True
+        self.assertFalse(self.prepare())
+        self.prefs.get_boolean.return_value = False
+        self.info["canChange"] = False
+        self.assertFalse(self.prepare())
+        self.info["canChange"] = True
+        self.prefs.is_writable.return_value = False
+        self.assertFalse(self.prepare())
+        self.prefs.set_strv.assert_not_called()
+
+    def test_unsupported_shell_missing_package_and_shadowed_extensions_are_skipped(self):
+        self.assertFalse(self.prepare(version="46.1"))
+        with patch.dict(os.environ, XDG_CURRENT_DESKTOP="KDE"):
+            self.assertFalse(self.prepare())
+        self.info["path"] = "/other/extension"
+        self.assertFalse(self.prepare())
+        self.info = {}
+        shadow = self.root / "user/gnome-shell/extensions" / _QUOTA_EXTENSION
+        shadow.mkdir(parents=True)
+        self.assertFalse(self.prepare())
+        shadow.rmdir()
+        (self.extension / "metadata.json").unlink()
+        self.assertFalse(self.prepare())
+        self.prefs.set_strv.assert_not_called()
+
+    def test_bus_and_settings_failures_leave_readings_available(self):
+        self.gio.bus_get_sync.side_effect = RuntimeError("bus unavailable")
+        self.assertFalse(self.prepare())
+        self.prefs.set_strv.assert_not_called()
+        self.gio.bus_get_sync.side_effect = None
+        self.prefs.set_strv.return_value = False
+        self.assertFalse(self.prepare())
+        self.log.assert_called_with("indicator", "quota_extension_enable_failed")
 
 
 class IndicatorHelperTests(unittest.TestCase):

@@ -1,3 +1,39 @@
+vibe-monitor (0.44.0) UNRELEASED; urgency=medium
+
+  * Give Gemini five-hour and weekly quotas separate, aligned progress
+    bars under a single account heading in the compact indicator menu.
+  * Display Ultra 5x and Ultra 20x without dollar prices. Keep existing
+    names, tier choices and read-only account details.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 22 Dec 2026 11:19:23 +0800
+
+vibe-monitor (0.43.1) UNRELEASED; urgency=medium
+
+  * Match the rounded usage bars and expected markers in quota settings.
+  * Remove block characters. Keep native bars in sessions running the
+    previous single-line extension and show exact readings when the
+    desktop has not discovered the extension yet.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 22 Dec 2026 11:07:21 +0800
+
+vibe-monitor (0.43.0) UNRELEASED; urgency=medium
+
+  * Display Pro 100, Pro 200 and Pro 500 using the Codex CLI plan types.
+  * Compact Codex and Gemini quota rows into two lines. Show remaining
+    allowance above the bar, expected usage and actual usage. Keep the
+    same layout when the session still has the older extension loaded.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 22 Dec 2026 11:02:12 +0800
+
+vibe-monitor (0.42.0) UNRELEASED; urgency=medium
+
+  * Enable the bundled quota extension on GNOME Shell 50 at indicator
+    startup while respecting user-disabled extensions and desktop policy.
+  * Display compact quota bars until a running Shell discovers the newly
+    installed extension on the next login.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Tue, 22 Dec 2026 10:49:50 +0800
+
 vibe-monitor (0.41.1) UNRELEASED; urgency=medium
 
   * Attach quota bars to the Vibe Monitor Ayatana item when Shell

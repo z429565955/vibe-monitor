@@ -4,6 +4,38 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.44.0 — 2026-12-22
+
+- Gemini 顶栏菜单只列一次账户和档位。5 小时和每周各有一条对齐的进度条，分别显示预计、已用和剩余。点击账户即可展开全部详情。
+- 顶栏和额度管理的 Ultra 档位简写为 5x 和 20x，移除美元价格。已加载旧扩展的桌面保留原来的彩色条，下次正常登录后启用双条。
+
+- Show aligned five-hour and weekly usage bars under one Gemini account heading. Each row has its own expected, used and remaining values. Click the account for full details.
+- Shorten Ultra labels to 5x and 20x in the menu and settings. Desktops running an older extension retain their native bar until the next login.
+
+## 0.43.1 — 2026-12-22
+
+- 移除字符进度条。菜单与额度管理使用相同的圆角填充、预计刻度和超额配色。
+- 已加载旧版单行扩展的桌面保留原生彩色条。尚未发现扩展的桌面先显示两行数字。下次正常登录后自动使用新版两行彩色条。
+
+- Match the rounded fills, expected markers and overage colors in quota settings. Remove character-based bars.
+- Keep native bars in sessions with the previous single-line renderer. Show two lines of exact readings while the extension awaits discovery. The new layout loads on the next login.
+
+## 0.43.0 — 2026-12-22
+
+- 顶栏菜单和额度管理根据 Codex 官方标识自动区分 Pro 100、Pro 200 和 Pro 500。
+- Codex 和 Gemini 的额度摘要改为两行。第一行显示账户、档位、周期和剩余，第二行显示进度条、预计和已用。旧扩展仍在运行时先用十格条，下次登录切换到彩色条。
+
+- Show Pro 100, Pro 200 and Pro 500 in the menu and quota settings using the Codex CLI plan type.
+- Split each Codex and Gemini summary into two lines. The first shows the account, plan, window and remaining allowance. The second shows the bar, expected usage and actual usage. Sessions running the older extension use ten segments until the next login.
+
+## 0.42.0 — 2026-12-22
+
+- 在 GNOME Shell 50 上，顶栏程序启动时自动启用随 Debian 包安装的彩色额度条，保留用户手动关闭扩展的选择。
+- 当前桌面尚未发现扩展时，Codex 和 Gemini 的摘要及详情先显示十格简版进度条和精确百分比，下次正常登录后切换为彩色条。
+
+- Automatically enable the bundled quota extension at indicator startup on GNOME Shell 50. Explicit user choices to disable it are preserved.
+- Show ten-segment usage bars with exact percentages in the Codex and Gemini menus until the desktop discovers the new extension on the next login.
+
 ## 0.41.1 — 2026-12-21
 
 - 修复顶栏服务启动或重启时，Ubuntu 稍晚提供图标标识导致额度条偶尔只显示文字的问题。

@@ -88,7 +88,7 @@ On successful completion, the hook accepts the visible last assistant message or
 Hooks leave stdout empty, use the existing 0.75-second local IPC timeout and never
 return an approval, inject a prompt, resume a session or handle Feishu text replies.
 
-### Quota monitoring, updated 2026-12-21
+### Quota monitoring, updated 2026-12-22
 
 Click the existing panel icon to view balances. Both providers' submenus are
 read-only. Quota windows, reset times, last readings and query warnings appear
@@ -96,11 +96,16 @@ there. Open **设置 → 额度管理** for account identities and use **••�
 card for account actions.
 
 The Debian package includes `vibe-monitor-quotas@vibe-monitor.local` for
-GNOME Shell 50 with Ubuntu AppIndicators. After the first installation, sign
-out and back in, then enable **Vibe Monitor Quotas** in Extensions. It draws
-bars from Vibe Monitor's existing menu labels without reading account files
-or contacting providers. Disabling it restores the text labels. Unsupported
-formats such as multiple windows on one line keep their text.
+GNOME Shell 50 with Ubuntu AppIndicators. The indicator adds the bundled
+extension to the current user's enabled list at startup. It respects explicit
+disables, global extension settings and locked preferences. If the running
+Shell has not discovered the extension yet, the menu shows numbers.
+Sessions with renderer versions 2–5 keep one bar per Gemini account
+until the next login. Version 6 adds separate 5h and weekly bars under
+a shared account heading. The extension draws rounded bars from
+the existing menu labels without reading account files or contacting providers.
+Disabling it restores the text labels. Multiple windows on one line keep
+their original labels.
 
 The menu and cards compare both providers on a linear time scale.
 Expected use is 100 times the elapsed fraction of a window, using its reset
@@ -153,9 +158,9 @@ Antigravity summaries omit the `Google AI` plan prefix. Details and cards show
 third-party model quotas and timestamps. Missing or stale Gemini windows remain
 explicitly unknown. Each Gemini account card offers **名称与档位…**.
 Names follow the Codex limit of 32 printable characters; clearing restores the
-default title. Ultra accounts can be marked locally as **5x ($100 tier)** or
-**20x ($200 tier)**. Both current official exports only report `Google AI Ultra`,
-so neither price tier is inferred from quota percentages or account names.
+default title. Ultra accounts can be marked locally as **5x** or **20x**.
+The current exports do not distinguish these tiers. The monitor keeps the
+chosen label and does not infer the tier from percentages or account names.
 The [official Google announcement](https://blog.google/products-and-platforms/products/google-one/google-ai-subscriptions/)
 documents the two tiers; these are reference tiers, not a reading of the account's bill.
 Preferences are kept separately in private `display-<account-key>.json` files,
@@ -492,7 +497,9 @@ window also offers **立即刷新额度**. Settings opened from the indicator sh
 its existing quota controller and do not start another timer. Standalone settings
 start their own hourly polling and stop it on close. Cards use parsed official
 numbers; missing/failed/in-flight/restricted values never become available bars.
-The official `prolite` plan is displayed as `Pro Lite`. All quota update,
+The app follows the [Codex CLI subscription labels](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/subscription.rs).
+The `planType` values `prolite`, `pro` and `promax` map to Pro 100, Pro 200 and Pro 500.
+Each Codex summary places the remaining quota above the bar and usage values. All quota update,
 last-success and reset timestamps use fixed UTC+8 with an explicit label,
 independent of the system timezone. Unknown plans remain explicitly unknown. Each slot has a local, editable name in
 `display-name.txt` (0600); blank restores the default, and renaming leaves

@@ -1,4 +1,4 @@
-.TH VIBE-MONITOR 1 "December 2026" "vibe-monitor 0.41.1" "User Commands"
+.TH VIBE-MONITOR 1 "December 2026" "vibe-monitor 0.44.0" "User Commands"
 .SH NAME
 vibe-monitor \- monitor local AI coding agent status
 .SH SYNOPSIS
@@ -44,9 +44,15 @@ elapsed in the current window. A vertical mark shows the expected usage and
 an orange segment marks any excess. Estimates update locally every minute.
 Actual values reflect the last official reading. Unknown timing has no marker.
 .PP
-With GNOME Shell 50 and Ubuntu AppIndicators, enable Vibe Monitor Quotas
-after logging out and back in to see bars in the dropdown and account details.
-The panel stays compact. Without the extension the menu shows text readings.
+On GNOME Shell 50 with Ubuntu AppIndicators, the indicator automatically
+enables the bundled Vibe Monitor Quotas extension for the current user.
+Each Gemini account has one heading with separate five-hour and weekly
+rows showing expected usage, actual usage and remaining quota.
+Ultra labels show the chosen 5x or 20x tier.
+Codex plan types determine the Pro 100, Pro 200 and Pro 500 labels.
+If Shell has not discovered the extension, the menu shows numbers.
+Sessions with an older extension keep their existing bars until the next login.
+Disabling the extension in GNOME restores text readings in the dropdown.
 .SH WORKTREE ROUTING
 Enable auto_worktree_groups in Settings to create a private Feishu group for each
 linked worktree of a configured main project. Existing provider bots are reused;

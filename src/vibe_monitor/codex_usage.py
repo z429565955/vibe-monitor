@@ -28,6 +28,7 @@ from .paths import state_dir
 
 
 QUOTA_TIMEZONE = timezone(timedelta(hours=8), name="UTC+8")
+CODEX_PRO_PLANS = {"prolite": "Pro 100", "pro": "Pro 200", "promax": "Pro 500"}
 
 
 class UsageError(RuntimeError):
@@ -60,9 +61,12 @@ class UsageProgress:
             return "与预计一致"
         return f"{'超出' if delta > 0 else '低于'}预计 {abs(delta):g} 个百分点"
 
-    def summary(self, *, compact: bool = False) -> str:
+    def summary(self, *, compact: bool = False, legacy_layout: bool = False, week: str = "") -> str:
         remaining = "余" if compact else "剩余"
-        return f"预计已用 {self.expected_text} · 实际已用 {self.used:g}% · {remaining} {self.remaining:g}%"
+        weekly = f" · 周余 {week}" if week else ""
+        balance = f"{remaining} {self.remaining:g}%{weekly}"
+        usage = f"预计已用 {self.expected_text} · 实际已用 {self.used:g}%"
+        return f"{usage} · {balance}" if legacy_layout else f"{balance}\n{usage}"
 
 
 @dataclass(frozen=True)
@@ -86,11 +90,11 @@ class UsageWindow:
                 expected = round(100 * (1 - left / duration), 1)
         return UsageProgress(round(self.remaining, 2), expected)
 
-    def detail_lines(self, now: datetime) -> tuple[str, ...]:
+    def detail_lines(self, now: datetime, *, legacy_layout: bool = False) -> tuple[str, ...]:
         progress = self.progress(now)
         if progress is None:
             return (self.line,)
-        return (f"{self.label} · {progress.summary()}", f"{self.reset_text} · {progress.difference}")
+        return (f"{self.label} · {progress.summary(legacy_layout=legacy_layout)}", f"{self.reset_text} · {progress.difference}")
 
     @property
     def value_text(self) -> str:
@@ -118,8 +122,8 @@ class UsageSnapshot:
 
     @property
     def plan_label(self) -> str:
-        if self.plan == "prolite":
-            return "Pro Lite"
+        if self.plan in CODEX_PRO_PLANS:
+            return CODEX_PRO_PLANS[self.plan]
         return self.plan.replace("_", " ").title() if self.plan else "套餐未知"
 
 

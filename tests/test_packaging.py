@@ -21,6 +21,7 @@ class PackagingStaticTests(unittest.TestCase):
         metadata = json.loads((QUOTA_EXTENSION / "metadata.json").read_text())
         self.assertEqual(QUOTA_EXTENSION.name, metadata["uuid"])
         self.assertIn("50", metadata["shell-version"])
+        self.assertGreaterEqual(metadata["version"], 6)
         install = (ROOT / "debian" / "vibe-monitor.install").read_text()
         self.assertIn(f"{QUOTA_EXTENSION.relative_to(ROOT)}/* usr/share/gnome-shell/extensions/{QUOTA_EXTENSION.name}/", install)
         for asset in ("extension.js", "progress.js", "stylesheet.css"):
@@ -31,15 +32,25 @@ class PackagingStaticTests(unittest.TestCase):
         summary = UsageProgress(45, 40).summary(compact=True)
         rows = [
             f"主力 · Plus · 5h {summary}",
-            f"工作 · Ultra 20x（$200） · 5h {UsageProgress(72, 40.1).summary(compact=True)} · 周余 38.5%",
-            f"账户 1 · Pro · 每周 {UsageProgress(100, None).summary(compact=True)}",
+            f"工作 · Ultra 20x · 5h {UsageProgress(72, 40.1).summary(compact=True, week='38.5%')}",
+            f"账户 1 · Pro 200 · 每周 {UsageProgress(100, None).summary(compact=True)}",
             f"第三方模型 · 每周 · {UsageProgress(0, 100).summary()}",
             f"5 小时 · {UsageProgress(82.25, 0).summary()}",
+            f"主力 · Plus · 5h {UsageProgress(45, 40).summary(compact=True, legacy_layout=True)}",
+            f"第三方模型 · 每周 · {UsageProgress(0, 100).summary(legacy_layout=True)}",
+            "工作 · Ultra 20x\n5h 预计 40% · 已用 28% · 余 72%\n每周 预计 50% · 已用 62% · 余 38%",
+            "Gemini Ultra 5x\n5h 暂不可用\n每周 预计 — · 已用 0% · 余 100%",
+            "Gemini Ultra\n5h 预计 0% · 已用 100% · 余 0%\n每周 额度未知",
+            "Gemini Ultra\n5h 额度未知\n每周 额度未知",
+            "Gemini Ultra\n5h 预计 40% · 已用 28% · 余 72%\n每周 预计 50% · 已用 62% · 余 72%",
+            "Gemini Ultra\n5h 预计 40% · 已用 28% · 余 72%\n每周 数据过期",
             "立即刷新", "额度未知", "登录中…", "5小时 未知 · 1周 未知",
             f"账户 1 · Plus · 5h {summary} · 重复登录",
             f"账户 1 · Plus · 5h {summary} / 每周 {summary}",
-            f"账户 1 · Plus · 5h {summary} · 周余 101%",
-            "5 小时 · 预计已用 50% · 实际已用 10% · 剩余 10%",
+            f"账户 1 · Plus · 5h {UsageProgress(45, 40).summary(compact=True, week='101%')}",
+            "5 小时 · 剩余 10%\n预计已用 50% · 实际已用 10%",
+            "账户 · Pro 100 · 每周 余 45%\n预计已用 110% · 实际已用 55%",
+            "账户 · Pro 500 · 每周 余 45%\n预计已用 40% · 实际已用 55%\n额度未知",
         ]
         with tempfile.TemporaryDirectory() as directory:
             script = Path(directory) / "check.js"
@@ -57,7 +68,17 @@ class PackagingStaticTests(unittest.TestCase):
         self.assertEqual(("每周", None, 0), (parsed[2]["period"], parsed[2]["expected"], parsed[2]["used"]))
         self.assertEqual(("第三方模型 · 每周", 100), (parsed[3]["title"], parsed[3]["used"]))
         self.assertEqual((0, 17.75), (parsed[4]["expected"], parsed[4]["used"]))
-        self.assertEqual([None] * (len(rows) - 5), parsed[5:])
+        self.assertEqual(parsed[0], parsed[5])
+        self.assertEqual(parsed[3], parsed[6])
+        self.assertEqual("工作 · Ultra 20x", parsed[7]["title"])
+        self.assertEqual([{"period": "5h", "expected": 40, "used": 28, "remaining": 72},
+                          {"period": "每周", "expected": 50, "used": 62, "remaining": 38}],
+                         parsed[7]["windows"])
+        self.assertEqual("暂不可用", parsed[8]["windows"][0]["message"])
+        self.assertIsNone(parsed[8]["windows"][1]["expected"])
+        self.assertEqual(0, parsed[9]["windows"][0]["remaining"])
+        self.assertEqual("额度未知", parsed[9]["windows"][1]["message"])
+        self.assertEqual([None] * (len(rows) - 10), parsed[10:])
 
     def test_python_debian_and_manpage_versions_match(self) -> None:
         project = tomllib.loads(
@@ -67,7 +88,7 @@ class PackagingStaticTests(unittest.TestCase):
         changelog = (ROOT / "debian" / "changelog").read_text(encoding="utf-8")
         manpage = (ROOT / "debian" / "vibe-monitor.1").read_text(encoding="utf-8")
 
-        self.assertEqual("0.41.1", version)
+        self.assertEqual("0.44.0", version)
         self.assertEqual(version, __version__)
         self.assertTrue(changelog.startswith(f"vibe-monitor ({version}) "))
         self.assertIn(f'"vibe-monitor {version}"', manpage.splitlines()[0])

@@ -7,44 +7,59 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {isVibeIndicator, parseProgress} from './progress.js';
 
+// Match quota_widgets._usage_bar at the Shell font scale. Keep the ends
+// round even when the fill is narrower than the track is tall.
+function roundedBar(cr, x, y, width, height) {
+    const r = Math.min(width, height) / 2;
+    const half = Math.PI / 2;
+    cr.arc(x + width - r, y + r, r, -half, 0);
+    cr.arc(x + width - r, y + height - r, r, 0, half);
+    cr.arc(x + r, y + height - r, r, half, Math.PI);
+    cr.arc(x + r, y + r, r, Math.PI, 3 * half);
+    cr.closePath();
+}
+
 function paintBar(area, {expected, used}) {
     const cr = area.get_context();
     try {
         const [width, height] = area.get_surface_size();
         if (height <= 0 || width < height)
             return;
-        const r = height * 0.23;
-        const y = height / 2;
-        const pad = height * 0.13;
-        const position = percent => pad + (width - 2 * pad) * percent / 100;
-        cr.save();
-        cr.arc(width - pad - r, y, r, -Math.PI / 2, Math.PI / 2);
-        cr.arc(pad + r, y, r, Math.PI / 2, 1.5 * Math.PI);
-        cr.closePath();
-        cr.clip();
-        cr.setSourceRGBA(0.56, 0.56, 0.62, 0.25);
-        cr.paint();
 
-        if (expected === null)
-            cr.setSourceRGB(0.51, 0.55, 0.61);
-        else
-            cr.setSourceRGB(0.14, 0.60, 0.47);
-        cr.rectangle(0, 0, position(used), height);
+        const scale = height / 22;
+        const track = 10 * scale;
+        const y = (height - track) / 2;
+        const position = percent => width * percent / 100;
+        const fg = area.get_theme_node().get_foreground_color();
+        roundedBar(cr, 0, y, width, track);
+        cr.setSourceRGBA(fg.red / 255, fg.green / 255, fg.blue / 255, 0.12);
         cr.fill();
-        if (expected !== null && used > expected) {
-            cr.setSourceRGB(0.90, 0.41, 0.20);
-            cr.rectangle(position(expected), 0, position(used) - position(expected), height);
-            cr.fill();
-        }
-        cr.restore();
 
+        if (used > 0) {
+            cr.save();
+            roundedBar(cr, 0, y, position(used), track);
+            cr.clip();
+            if (expected === null)
+                cr.setSourceRGB(131 / 255, 139 / 255, 156 / 255);
+            else
+                cr.setSourceRGB(36 / 255, 152 / 255, 120 / 255);
+            cr.paint();
+            if (expected !== null && used > expected) {
+                cr.setSourceRGB(230 / 255, 106 / 255, 50 / 255);
+                cr.rectangle(position(expected), y, position(used) - position(expected), track);
+                cr.fill();
+            }
+            cr.restore();
+        }
         if (expected !== null) {
-            const x = position(expected);
-            cr.rectangle(x - pad, 0, 2 * pad, height);
+            const inset = 2 * scale;
+            const mark = 8 * scale;
+            const x = Math.max(0, Math.min(width - mark, position(expected) - mark / 2));
+            roundedBar(cr, x, 0, mark, height);
             cr.setSourceRGB(1, 1, 1);
             cr.fill();
-            cr.rectangle(x - pad / 2, pad / 2, pad, height - pad);
-            cr.setSourceRGB(0.15, 0.14, 0.20);
+            roundedBar(cr, x + inset, inset, mark - 2 * inset, height - 2 * inset);
+            cr.setSourceRGB(39 / 255, 35 / 255, 51 / 255);
             cr.fill();
         }
     } finally {
@@ -52,28 +67,20 @@ function paintBar(area, {expected, used}) {
     }
 }
 
-function quotaRow(data) {
-    const row = new St.BoxLayout({style_class: 'vibe-monitor-quota', x_expand: true});
-    const center = Clutter.ActorAlign.CENTER;
-    const label = (text, style = '') => {
-        const actor = new St.Label({text, style_class: style, y_align: center});
-        row.add_child(actor);
-        return actor;
-    };
-    const title = label(data.title, 'vibe-monitor-quota-name');
-    title.x_expand = Boolean(data.period);
-    if (data.period)
-        label(data.period, 'vibe-monitor-quota-period');
+function label(text, style) {
+    return new St.Label({text, style_class: style, y_align: Clutter.ActorAlign.CENTER});
+}
+
+function usageCells(container, data) {
     const bar = new St.DrawingArea({
-        style_class: 'vibe-monitor-quota-bar', y_align: center, x_expand: !data.period,
+        style_class: 'vibe-monitor-quota-bar', y_align: Clutter.ActorAlign.CENTER, x_expand: true,
     });
     bar.connect('repaint', area => paintBar(area, data));
-    row.add_child(bar);
-    label('预计 ' + (data.expected === null ? '—' : data.expected + '%'), 'vibe-monitor-quota-expected');
+    const estimate = label('预计 ' + (data.expected === null ? '—' : data.expected + '%'), 'vibe-monitor-quota-expected');
     const usage = label('已用 ' + data.used + '%', 'vibe-monitor-quota-usage');
     if (data.expected !== null) {
-        row.connect('style-changed', () => {
-            const fg = row.get_theme_node().get_foreground_color();
+        container.connect('style-changed', () => {
+            const fg = container.get_theme_node().get_foreground_color();
             const lightText = fg.red + fg.green + fg.blue > 3 * 128;
             const over = data.used > data.expected;
             const color = over ? (lightText ? '#ffae77' : '#ba450a')
@@ -81,9 +88,44 @@ function quotaRow(data) {
             usage.set_style('color: ' + color + ';');
         });
     }
-    label('余 ' + data.remaining + '%', 'vibe-monitor-quota-left');
-    if (data.period)
-        label(data.week ? '周余 ' + data.week : '', 'vibe-monitor-quota-week');
+    return [bar, estimate, usage];
+}
+
+function quotaRow(data) {
+    const row = new St.BoxLayout({
+        style_class: 'vibe-monitor-quota', orientation: Clutter.Orientation.VERTICAL, x_expand: true,
+    });
+    const header = new St.BoxLayout({style_class: 'vibe-monitor-quota-line'});
+    row.add_child(header);
+    const title = label(data.title, 'vibe-monitor-quota-name');
+    title.x_expand = true;
+    header.add_child(title);
+
+    if (data.windows) {
+        // Shared columns keep both bars the same length with fractional readings.
+        const layout = new Clutter.GridLayout();
+        const grid = new St.Widget({style_class: 'vibe-monitor-quota-window', layout_manager: layout});
+        layout.hookup_style(grid);
+        row.add_child(grid);
+        data.windows.forEach((window, index) => {
+            layout.attach(label(window.period, 'vibe-monitor-quota-period'), 0, index, 1, 1);
+            if (window.message) {
+                layout.attach(label(window.message, 'vibe-monitor-quota-message'), 1, index, 4, 1);
+                return;
+            }
+            const cells = usageCells(grid, window);
+            cells.push(label('余 ' + window.remaining + '%', 'vibe-monitor-quota-left'));
+            cells.forEach((cell, col) => layout.attach(cell, col + 1, index, 1, 1));
+        });
+    } else {
+        const period = data.period ? data.period + ' ' : '';
+        header.add_child(label(period + '余 ' + data.remaining + '%', 'vibe-monitor-quota-left'));
+        if (data.week)
+            header.add_child(label('周余 ' + data.week, 'vibe-monitor-quota-week'));
+        const line = new St.BoxLayout({style_class: 'vibe-monitor-quota-line'});
+        row.add_child(line);
+        usageCells(line, data).forEach(cell => line.add_child(cell));
+    }
     return row;
 }
 

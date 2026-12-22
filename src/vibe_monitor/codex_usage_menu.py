@@ -7,8 +7,9 @@ import threading
 from typing import Any
 
 from .codex_usage import (
-    QUOTA_TIMEZONE, UsageError, UsageSnapshot, UsageWindow, login_slot, read_slot, read_slot_name, saved_slots,
-    read_slot_order, remove_slot, save_slot_name, save_slot_order, slot_directory,
+    CODEX_PRO_PLANS, QUOTA_TIMEZONE, UsageError, UsageSnapshot, UsageWindow, login_slot,
+    read_slot, read_slot_name, read_slot_order, remove_slot, save_slot_name, save_slot_order,
+    saved_slots, slot_directory,
 )
 
 
@@ -16,20 +17,18 @@ from .quota_widgets import _PANEL_CSS, account_actions, add_windows, is_five_hou
 from .quota_preferences import read_hidden, save_hidden
 
 
-_PRO_PLANS = {"pro", "prolite", "promax"}
-
-
 def _detail_windows(snapshot: UsageSnapshot) -> tuple[UsageWindow, ...]:
     # Pro's included allowance is weekly. A separately named model can
     # still have its own five-hour limit, which belongs in the details.
-    if snapshot.plan in _PRO_PLANS:
+    if snapshot.plan in CODEX_PRO_PLANS:
         return tuple(window for window in snapshot.windows if window.label != "5 小时")
     return snapshot.windows
 
 
 class CodexUsageMenu:
-    def __init__(self, Gtk: Any, GLib: Any, menu: Any = None):
+    def __init__(self, Gtk: Any, GLib: Any, menu: Any = None, *, legacy_layout: bool = False):
         self.Gtk, self.GLib = Gtk, GLib
+        self._legacy_layout = legacy_layout
         self.menu = menu if menu is not None else Gtk.Menu()
         self._position = len(self.menu.get_children())
         self._items: list[Any] = []
@@ -184,7 +183,7 @@ class CodexUsageMenu:
             if snapshot.account_id and identities.count(snapshot.account_id) > 1:
                 lines.append("注意：与另一个位置登录了相同账户")
             window_lines = {window.line for window in snapshot.windows}
-            pro = snapshot.plan in _PRO_PLANS
+            pro = snapshot.plan in CODEX_PRO_PLANS
             lines.extend(line for line in snapshot.lines if line not in window_lines
                          and not (pro and line.startswith("5 小时：")))
             allowed = "官方当前不允许使用套餐内额度" not in snapshot.lines
@@ -193,7 +192,7 @@ class CodexUsageMenu:
                 lines.append("每周额度未知")
             if allowed and not in_settings:
                 for window in _detail_windows(snapshot):
-                    lines.extend(window.detail_lines(self._now))
+                    lines.extend(window.detail_lines(self._now, legacy_layout=self._legacy_layout))
             lines.append(snapshot.fetched_at.astimezone(QUOTA_TIMEZONE).strftime("更新：%m-%d %H:%M:%S %Z"))
         else:
             lines.append("未登录")
@@ -210,7 +209,7 @@ class CodexUsageMenu:
         if "官方当前不允许使用套餐内额度" in snapshot.lines:
             return "套餐额度当前不可用"
         quotas = []
-        pro = snapshot.plan in _PRO_PLANS
+        pro = snapshot.plan in CODEX_PRO_PLANS
         if pro:
             primary = [w for w in snapshot.windows if w.label == "每周"]
         else:
@@ -218,7 +217,8 @@ class CodexUsageMenu:
         for window in primary:
             period = window.label.replace("5 小时", "5h") if is_five_hour_label(window.label) else window.label
             progress = window.progress(self._now)
-            quotas.append(f"{period} {progress.summary(compact=True) if progress else window.value_text}")
+            value = progress.summary(compact=True, legacy_layout=self._legacy_layout) if progress else window.value_text
+            quotas.append(f"{period} {value}")
         if not snapshot.windows:
             available = [line for line in snapshot.lines if "：剩余" in line]
             if pro:

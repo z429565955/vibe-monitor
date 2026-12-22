@@ -15,8 +15,11 @@ from .quota_widgets import _PANEL_CSS, account_actions, add_windows, label, styl
 
 
 class AntigravityUsageMenu:
-    def __init__(self, Gtk: Any, GLib: Any, menu: Any = None, *, before_item: Any = None):
+    def __init__(self, Gtk: Any, GLib: Any, menu: Any = None, *, before_item: Any = None,
+                 extension_version: int = 0):
         self.Gtk, self.GLib = Gtk, GLib
+        self._legacy_layout = 0 < extension_version < 4
+        self._single_bar = 0 < extension_version < 6
         self.menu = menu if menu is not None else Gtk.Menu()
         self._before_item = before_item
         self._items: list[Any] = []
@@ -53,7 +56,7 @@ class AntigravityUsageMenu:
         plan = (account.snapshot.plan or "套餐未知").removeprefix("Google AI ")
         tier = self._display.get(account.key, ("", ""))[1]
         if plan == "Ultra" and tier:
-            return f"Ultra {tier}（{'$100' if tier == '5x' else '$200'}）"
+            return f"Ultra {tier}"
         return plan
 
     def _title(self, account) -> str:
@@ -61,15 +64,30 @@ class AntigravityUsageMenu:
         plan = self._plan_label(account)
         return f"{name} · {plan}" if name else f"Gemini {plan}"
 
-    def _summary(self, account) -> str:
+    def _menu_label(self, account) -> str:
         windows = {} if account.warning(self._now) else {window.label: window for window in account.snapshot.windows}
+        title = self._title(account)
+        if self._single_bar:
+            return f"{title} · {self._single_bar_summary(windows)}"
+        lines = [title]
+        for period, name in (("5h", "Gemini · 5 小时"), ("每周", "Gemini · 每周")):
+            window = windows.get(name)
+            progress = window.progress(self._now) if window else None
+            if progress is None:
+                lines.append(f"{period} {window.value_text if window else '额度未知'}")
+            else:
+                lines.append(f"{period} 预计 {progress.expected_text} · 已用 {progress.used:g}% · 余 {progress.remaining:g}%")
+        return "\n".join(lines)
+
+    def _single_bar_summary(self, windows) -> str:
+        # The running Shell may still use a renderer with just one bar per account.
         primary = windows.get("Gemini · 5 小时")
         weekly = windows.get("Gemini · 每周")
         if primary and (progress := primary.progress(self._now)):
             week = weekly.value_text.removesuffix(" 剩余") if weekly else "未知"
-            return f"5h {progress.summary(compact=True)} · 周余 {week}"
-        if not primary and weekly and (progress := weekly.progress(self._now)):
-            return f"每周 {progress.summary(compact=True)}"
+            return f"5h {progress.summary(compact=True, legacy_layout=self._legacy_layout, week=week)}"
+        if weekly and (progress := weekly.progress(self._now)):
+            return f"每周 {progress.summary(compact=True, legacy_layout=self._legacy_layout)}"
         quotas = []
         for name, period in (("Gemini · 5 小时", "5小时"), ("Gemini · 每周", "1周")):
             window = windows.get(name)
@@ -84,7 +102,7 @@ class AntigravityUsageMenu:
         lines = [warning] if warning else []
         if not warning and not in_settings:
             for window in account.snapshot.windows:
-                lines.extend(window.detail_lines(self._now))
+                lines.extend(window.detail_lines(self._now, legacy_layout=self._legacy_layout))
         if not account.snapshot.windows:
             lines.append("官方 CLI 尚未提供额度数据")
         lines.append(account.snapshot.fetched_at.astimezone(QUOTA_TIMEZONE).strftime("接收：%m-%d %H:%M:%S %Z"))
@@ -132,7 +150,7 @@ class AntigravityUsageMenu:
         if (account.snapshot.plan or "").removeprefix("Google AI ") == "Ultra":
             content.add(Gtk.Label(label="Ultra 档位（手动标注）", xalign=0))
             tier_choice = Gtk.ComboBoxText()
-            for value, text in (("", "未标注"), ("5x", "Ultra 5x（$100 档）"), ("20x", "Ultra 20x（$200 档）")):
+            for value, text in (("", "未标注"), ("5x", "Ultra 5x"), ("20x", "Ultra 20x")):
                 tier_choice.append(value, text)
             tier_choice.set_active_id(tier)
             content.add(tier_choice)
@@ -332,7 +350,7 @@ class AntigravityUsageMenu:
                 continue
             if self._items:
                 self._items.append(Gtk.SeparatorMenuItem())
-            item = Gtk.MenuItem(label=f"{self._title(account)} · {self._summary(account)}")
+            item = Gtk.MenuItem(label=self._menu_label(account))
             details = Gtk.Menu()
             for line in self._lines(account):
                 details.append(Gtk.MenuItem(label=line))

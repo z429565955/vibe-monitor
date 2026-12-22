@@ -52,11 +52,11 @@ class AntigravityQuotaTests(QuotaTestCase):
         with patch("vibe_monitor.antigravity_usage_menu.datetime") as clock:
             clock.now.return_value = self.now
             menu = AntigravityUsageMenu(Gtk, None)
-        self.assertIn("5h 预计已用 40% · 实际已用 28% · 余 72% · 周余 38%", menu._items[0].label)
+        self.assertIn("5h 预计 40% · 已用 28% · 余 72%\n每周 预计 50% · 已用 62% · 余 38%", menu._items[0].label)
         details = [child.label for child in menu._items[0].submenu.get_children()]
-        self.assertIn("Gemini · 每周 · 预计已用 50% · 实际已用 62% · 剩余 38%", details)
-        self.assertIn("第三方模型 · 5 小时 · 预计已用 80% · 实际已用 69% · 剩余 31%", details)
-        self.assertIn("第三方模型 · 每周 · 预计已用 75% · 实际已用 80% · 剩余 20%", details)
+        self.assertIn("Gemini · 每周 · 剩余 38%\n预计已用 50% · 实际已用 62%", details)
+        self.assertIn("第三方模型 · 5 小时 · 剩余 31%\n预计已用 80% · 实际已用 69%", details)
+        self.assertIn("第三方模型 · 每周 · 剩余 20%\n预计已用 75% · 实际已用 80%", details)
         def descendants(widget):
             yield widget
             for child in getattr(widget, "children", []):
@@ -65,6 +65,37 @@ class AntigravityQuotaTests(QuotaTestCase):
         self.assertEqual([.28, .62, .69, .8], [w.fraction for w in widgets if isinstance(w, Gtk.ProgressBar)])
         self.assertIn("低于预计 12 个百分点", [w.label for w in widgets])
         self.assertIn("超出预计 12 个百分点", [w.label for w in widgets])
+
+    def test_weekly_data_survives_a_missing_or_disabled_five_hour_window(self):
+        for extra, short in (({}, "额度未知"), ({"gemini-5h": {"disabled": True}}, "暂不可用")):
+            with self.subTest(short=short):
+                collect_status_line(self.payload(quota={
+                    "gemini-weekly": {"remaining_fraction": .625},
+                    "3p-weekly": {"remaining_fraction": .09}, **extra,
+                }))
+                menu = AntigravityUsageMenu(Gtk, None, extension_version=6)
+                self.assertEqual(["Gemini Pro", f"5h {short}", "每周 预计 — · 已用 37.5% · 余 62.5%"],
+                                 menu._items[0].label.splitlines())
+                self.assertEqual(1, sum(item.submenu is not None for item in menu._items))
+                menu.close()
+
+    def test_five_hours_without_weekly_quota_keeps_missing_week_unknown(self):
+        collect_status_line(self.payload(quota={"gemini-5h": {"remaining_fraction": 1}}))
+        menu = AntigravityUsageMenu(Gtk, None)
+        self.assertEqual("Gemini Pro\n5h 预计 — · 已用 0% · 余 100%\n每周 额度未知", menu._items[0].label)
+
+    def test_already_loaded_single_bar_extensions_retain_their_native_format(self):
+        collect_status_line(self.payload(plan_tier="Google AI Ultra"))
+        save_display_preferences(account_key("first@example.test"), "工作", "20x")
+        for version in (2, 3, 4, 5):
+            with self.subTest(version=version):
+                menu = AntigravityUsageMenu(Gtk, None, extension_version=version)
+                title = "工作 · Ultra 20x · 5h "
+                usage = "预计已用 — · 实际已用 75%"
+                balance = "余 25% · 周余 97.5%"
+                expected = usage + " · " + balance if version < 4 else balance + "\n" + usage
+                self.assertEqual(title + expected, menu._items[0].label)
+                menu.close()
 
     def test_collects_only_allowlisted_local_quota_fields(self):
         private = "PRIVATE-DO-NOT-STORE"
@@ -359,7 +390,7 @@ class AntigravityRefreshTests(QuotaTestCase):
         callback, *args = pending.get(timeout=3)
         self.assertFalse(callback(*args))
         self.assertFalse(menu._refreshing)
-        self.assertIn("5h 预计已用 — · 实际已用 60% · 余 40%", menu._items[0].label)
+        self.assertIn("5h 预计 — · 已用 60% · 余 40%\n每周 预计 — · 已用 100% · 余 0%", menu._items[0].label)
         self.assertEqual(3, self.run_cli.call_count)
         menu._changed_refresh()
         self.assertEqual(3, self.run_cli.call_count)
@@ -368,7 +399,7 @@ class AntigravityRefreshTests(QuotaTestCase):
         callback, *args = pending.get(timeout=3)
         callback(*args)
         self.assertIn("超时", menu._refresh_error)
-        self.assertIn("实际已用 60% · 余 40%", menu._items[0].label)
+        self.assertIn("5h 预计 — · 已用 60% · 余 40%\n每周 预计 — · 已用 100% · 余 0%", menu._items[0].label)
         menu.close()
         menu.refresh_now()
         self.assertEqual(5, self.run_cli.call_count)
@@ -430,7 +461,7 @@ class QuotaVisibilityTests(QuotaTestCase):
         collect_status_line(self.payload(),now=self.now-timedelta(hours=2))
         menu=AntigravityUsageMenu(Gtk,None);panel=menu.build_account_panel()
         labels='\n'.join(item.label for item in menu.menu.get_children())
-        self.assertIn('Gemini Pro · 5小时 未知 · 1周 未知',labels)
+        self.assertIn('Gemini Pro\n5h 额度未知\n每周 额度未知',labels)
         self.assertNotIn('97.5%',labels)
         self.assertTrue(any('超过 1 小时' in item.label for item in menu._items[0].submenu.get_children()))
         def descendants(node):
@@ -438,11 +469,11 @@ class QuotaVisibilityTests(QuotaTestCase):
             for child in getattr(node, 'children', []):yield from descendants(child)
         self.assertFalse(any(isinstance(node,Gtk.ProgressBar) for node in descendants(panel)))
 
-    def test_antigravity_top_menu_summarizes_account_and_quotas_in_one_row(self):
+    def test_antigravity_top_menu_has_one_account_and_two_independent_periods(self):
         collect_status_line(self.payload(plan_tier='Google AI Ultra'))
         menu=AntigravityUsageMenu(Gtk,None)
         items=menu.menu.get_children()
-        self.assertEqual('Gemini Ultra · 5h 预计已用 — · 实际已用 75% · 余 25% · 周余 97.5%',items[0].label)
+        self.assertEqual('Gemini Ultra\n5h 预计 — · 已用 75% · 余 25%\n每周 预计 — · 已用 2.5% · 余 97.5%',items[0].label)
         self.assertEqual([],items[1:-1])
         self.assertTrue(all(item.sensitive for item in items))
         self.assertIsNotNone(items[0].submenu)
@@ -470,12 +501,12 @@ class AntigravityDisplayTests(QuotaTestCase):
             'gemini-5h':{'remaining_fraction':.1}}))
         menu=AntigravityUsageMenu(Gtk,None);panel=menu.build_account_panel()
         accounts={account.key:account for account in menu._accounts}
-        self.assertEqual('主力 · Ultra 5x（$100）',menu._title(accounts[first]))
-        self.assertEqual('工作 · Ultra 20x（$200）',menu._title(accounts[second]))
+        self.assertEqual('主力 · Ultra 5x',menu._title(accounts[first]))
+        self.assertEqual('工作 · Ultra 20x',menu._title(accounts[second]))
         self.assertEqual(2,len(panel.get_children()))
         self.assertFalse(any('主力' in item.label for item in menu.menu.get_children()))
         menu._toggle_visibility(None,first)
-        self.assertTrue(any('主力 · Ultra 5x（$100）' in item.label for item in menu.menu.get_children()))
+        self.assertTrue(any('主力 · Ultra 5x' in item.label for item in menu.menu.get_children()))
         self.assertEqual(('工作','20x'),read_display_preferences(second))
         save_display_preferences(first,'   ','')
         menu.refresh()
@@ -521,7 +552,7 @@ class AntigravityDisplayTests(QuotaTestCase):
         self.assertTrue(any('读取失败' in line for line in menu._lines(menu._accounts[0], in_settings=True)))
         save_display_preferences(key,'恢复','20x');menu.refresh()
         self.assertFalse(menu._display_errors)
-        self.assertIn('恢复 · Ultra 20x（$200）',menu._items[0].label)
+        self.assertIn('恢复 · Ultra 20x',menu._items[0].label)
 
     def test_edit_dialog_saves_or_cancels_and_reports_save_failure(self):
         collect_status_line(self.payload(plan_tier='Google AI Ultra'))
@@ -529,6 +560,8 @@ class AntigravityDisplayTests(QuotaTestCase):
         entry=Mock();entry.get_text.return_value='工作';choice=Mock();choice.get_active_id.return_value='20x'
         with patch.object(Gtk,'Entry',return_value=entry,create=True),patch.object(Gtk,'ComboBoxText',return_value=choice,create=True):
             menu._edit_account(None,key);dialog=menu._edit_dialog
+            self.assertEqual([("", "未标注"), ("5x", "Ultra 5x"), ("20x", "Ultra 20x")],
+                             [call.args for call in choice.append.call_args_list])
             dialog.response(Gtk.ResponseType.CANCEL)
             self.assertIsNone(menu._edit_dialog);self.assertEqual(('',''),read_display_preferences(key))
             menu._edit_account(None,key);dialog=menu._edit_dialog
@@ -541,7 +574,7 @@ class AntigravityDisplayTests(QuotaTestCase):
             dialog.response(Gtk.ResponseType.OK)
             self.assertIsNone(menu._edit_dialog)
             self.assertEqual(('工作','20x'),read_display_preferences(key))
-            self.assertIn('工作 · Ultra 20x（$200）',menu._items[0].label)
+            self.assertIn('工作 · Ultra 20x',menu._items[0].label)
             menu._edit_account(None,key);menu.close();self.assertIsNone(menu._edit_dialog)
 
     def test_display_preference_changes_use_the_existing_file_watch(self):
