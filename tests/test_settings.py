@@ -35,7 +35,7 @@ class SettingsTests(unittest.TestCase):
         window._antigravity_usage.refresh_now.assert_called_once_with()
 
     def test_settings_show_application_version(self) -> None:
-        self.assertEqual("当前版本：0.44.0", settings_version_text())
+        self.assertEqual("当前版本：0.46.0", settings_version_text())
 
     def test_status_demo_override_is_private_transient_and_clearable(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

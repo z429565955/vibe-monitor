@@ -17,6 +17,7 @@ from .config import AppConfig, load_config
 from .diagnostics import record as record_diagnostic
 from .model import AgentEvent, EventType, REPLY_EVENTS
 from .notifiers.base import NotificationError
+from .orca_notifications import is_internal_reply
 from .state import StateEngine
 from .state_store import JsonStateStore
 from .transport import Endpoint, MAX_MESSAGE_BYTES, default_endpoint
@@ -297,6 +298,7 @@ class NotificationDispatcher:
         notifiers: Iterable[Any],
         *,
         completion_delay_seconds: float = 5.0,
+        smart_notifications: bool = False,
         retry_delays: tuple[float, ...] = (1.0, 3.0),
         max_pending_per_channel: int = 256,
     ) -> None:
@@ -309,6 +311,7 @@ class NotificationDispatcher:
             for notifier in notifiers
         )
         self._completion_delay_seconds = max(0.0, completion_delay_seconds)
+        self.smart_notifications = smart_notifications
         self._timers: dict[str, threading.Timer] = {}
         self._generations: dict[str, int] = {}
         self._last_events: dict[str, EventType] = {}
@@ -372,9 +375,27 @@ class NotificationDispatcher:
         self.observe(event, notification_required=True)
 
     def _dispatch(self, event: AgentEvent, *, generation: int | None = None) -> None:
-        validator = None
-        if generation is not None:
-            validator = lambda: self._is_current(event.session_key, generation)
+        def current() -> bool:
+            return generation is None or self._is_current(event.session_key, generation)
+
+        validator = current
+        if (self.smart_notifications and event.event_type in REPLY_EVENTS
+                and event.metadata.get("source_event") == "Stop"):
+            # Check once, on a delivery thread. All channels and retries share the
+            # same decision, even when Orca has moved on to another turn.
+            decision_lock = threading.Lock()
+            internal = None
+
+            def should_send() -> bool:
+                nonlocal internal
+                with decision_lock:
+                    if internal is None:
+                        internal = is_internal_reply(event)
+                        if internal:
+                            record_diagnostic("daemon", "orca_internal_reply", event=event)
+                return not internal and current()
+
+            validator = should_send
         for worker in self._workers:
             worker.submit(event, validator=validator)
 
@@ -465,7 +486,16 @@ class MonitorService:
             with self._lock:
                 self._ensure_open()
                 snapshot = self._engine.snapshot()
+                snapshot["smart_notifications"] = self._dispatcher.smart_notifications
                 return {"ok": True, "snapshot": snapshot}
+        if operation == "reload_notification_mode":
+            # A panel toggle must not restart the daemon or discard pending jobs.
+            # Accept no preference or file path from IPC.
+            mode = load_config(apply_environment=False).notifications.smart_notifications
+            with self._lock:
+                self._ensure_open()
+                self._dispatcher.smart_notifications = mode
+                return {"ok": True, "smart_notifications": mode}
         if operation == "clear_errors":
             with self._lock:
                 self._ensure_open()
@@ -618,6 +648,7 @@ def serve(
     dispatcher = NotificationDispatcher(
         notifiers,
         completion_delay_seconds=app_config.notifications.completion_delay_seconds,
+        smart_notifications=app_config.notifications.smart_notifications,
     )
     state_store = JsonStateStore()
     engine = StateEngine()

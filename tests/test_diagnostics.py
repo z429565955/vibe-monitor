@@ -39,6 +39,7 @@ class DiagnosticTests(unittest.TestCase):
         controller._indicator = Mock()
         controller._status_item = Mock()
         controller._details_item = Mock()
+        controller._update_session_menu = Mock()
         controller._demo_state_provider = Mock(return_value=None)
         controller._snapshot_provider = Mock(return_value=snapshot)
         controller._set_demo_state = Mock()

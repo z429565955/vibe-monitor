@@ -114,6 +114,24 @@ class QuotaExtensionTests(unittest.TestCase):
 
 
 class IndicatorHelperTests(unittest.TestCase):
+    def test_session_heading_and_rows_keep_normal_contrast_without_actions(self):
+        gtk = Mock()
+        gtk.MenuItem.side_effect = lambda label=None: Mock(title=label)
+        with patch("vibe_monitor.indicator.CodexUsageMenu"), patch("vibe_monitor.indicator.AntigravityUsageMenu"):
+            panel = IndicatorController(Gtk=gtk, GLib=Mock(), AppIndicator=Mock(),
+                                        demo_state_provider=lambda: None)
+        panel._update_session_menu({"smart_notifications": True, "sessions": [
+            {"state": "working", "provider": "codex"}, {"state": "idle", "provider": "claude"},
+        ]})
+        heading = next(call.args[0] for call in panel._session_menu.append.call_args_list
+                       if call.args[0].title == "会话 · 最近活动时间")
+        self.assertEqual(2, len(panel._session_items))
+        for row in [heading, *panel._session_items]:
+            row.set_sensitive.assert_not_called()
+            row.connect.assert_not_called()
+        for item, smart, _ in panel._mode_items:
+            item.connect.assert_called_once_with("activate", panel._on_notification_mode, smart)
+
     def _refresh_controller(self) -> IndicatorController:
         controller = object.__new__(IndicatorController)
         controller._set_demo_state = Mock()
@@ -244,6 +262,9 @@ class IndicatorHelperTests(unittest.TestCase):
             def set_label(self, *args: object) -> None:
                 self.calls.append(("label", *args))
 
+            def set_sensitive(self, enabled: bool) -> None:
+                self.calls.append(("sensitive", enabled))
+
         controller = object.__new__(IndicatorController)
         controller._indicator = Recorder()
         controller._status_item = Recorder()
@@ -267,6 +288,7 @@ class IndicatorHelperTests(unittest.TestCase):
         )
         self.assertIn(("label", "演示", "Hermes +99"), controller._indicator.calls)
         self.assertIn(("label", "演示：已就绪"), controller._status_item.calls)
+        self.assertIn(("sensitive", False), controller._status_item.calls)
 
     def test_snapshot_state_defaults_to_idle_and_rejects_unknown_values(self) -> None:
         self.assertEqual(MonitorState.IDLE, state_from_snapshot({}))
@@ -324,7 +346,37 @@ class IndicatorHelperTests(unittest.TestCase):
         snapshot["sessions"].append(
             {"provider": "hermes", "state": "working"}
         )
-        self.assertEqual("Codex +2", format_active_provider_label(snapshot))
+        self.assertEqual("GPT 2 · CC 1 · HM 1", format_active_provider_label(snapshot))
+
+    def test_top_bar_switches_by_provider_count_and_keeps_fixed_order(self) -> None:
+        for providers, expected in (
+            (["codex"] * 8, "Codex"),
+            (["claude"] * 3 + ["codex"] * 5, "Codex + Claude"),
+            (["deepseek", "antigravity"], "Antigravity + DeepSeek Harness"),
+            (["antigravity"] * 2 + [" Claude "] + ["codex"] * 5, "GPT 5 · CC 1 · AGY 2"),
+            (["deepseek", "cursor", "hermes", "devin", "claude", "antigravity"] + ["codex"] * 12,
+             "GPT 12 · CC 1 · AGY 1 · DV 1 · CUR 1 · HM 1 · DS 1"),
+        ):
+            with self.subTest(expected=expected):
+                sessions = [{"provider": provider, "state": "working"} for provider in providers]
+                snapshot = {"aggregate_state": "working", "sessions": sessions}
+                self.assertEqual(expected, format_active_provider_label(snapshot))
+                sessions.reverse()
+                self.assertEqual(expected, format_active_provider_label(snapshot))
+
+    def test_top_bar_counts_only_sessions_in_the_displayed_state(self) -> None:
+        sessions = [
+            {"provider": "codex", "state": "working"},
+            {"provider": "devin", "state": "idle"},
+            {"provider": "codex", "state": "needs_action"},
+            {"provider": "claude", "state": "needs_action"},
+            {"provider": "antigravity", "state": "needs_action"},
+        ]
+        snapshot = {"aggregate_state": "needs_action", "sessions": sessions}
+        self.assertEqual("GPT 1 · CC 1 · AGY 1", format_active_provider_label(snapshot))
+        sessions.append({"provider": "claude", "state": "error"})
+        snapshot["aggregate_state"] = "error"
+        self.assertEqual("Claude", format_active_provider_label(snapshot))
 
     def test_top_bar_follows_priority_and_clears_when_idle(self) -> None:
         snapshot = {

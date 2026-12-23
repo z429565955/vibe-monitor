@@ -1,3 +1,27 @@
+vibe-monitor (0.46.0) UNRELEASED; urgency=medium
+
+  * Keep panel tool names in a stable order. Show full names for up to
+    two tools and abbreviations with session counts for three or more.
+    Count only sessions in the highest-priority state.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 23 Dec 2026 10:14:21 +0800
+
+vibe-monitor (0.45.1) UNRELEASED; urgency=medium
+
+  * Use normal theme contrast for the read-only heading and session rows
+    in the indicator status submenu.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 23 Dec 2026 10:02:41 +0800
+
+vibe-monitor (0.45.0) UNRELEASED; urgency=medium
+
+  * Add opt-in smart notifications for verified Orca internal replies.
+    Keep all notifications by default and preserve action and error alerts.
+  * Show recent session activity and switch notification mode directly
+    in the status submenu without restarting the daemon.
+
+ -- Vibe Monitor Contributors <maintainers@example.invalid>  Wed, 23 Dec 2026 09:53:27 +0800
+
 vibe-monitor (0.44.0) UNRELEASED; urgency=medium
 
   * Give Gemini five-hour and weekly quotas separate, aligned progress

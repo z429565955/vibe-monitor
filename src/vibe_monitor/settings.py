@@ -358,6 +358,15 @@ class SettingsWindow:
         page, grid = self._page()
         config = self._config.notifications
         row = self._section(grid, 0, "通知行为")
+        self._notification_mode = self._Gtk.ComboBoxText()
+        self._notification_mode.append("all", "全部通知")
+        self._notification_mode.append("smart", "智能通知")
+        self._notification_mode.set_active_id("smart" if config.smart_notifications else "all")
+        row = self._add_field(grid, row, "通知模式", self._notification_mode)
+        grid.attach(self._description(
+            "智能通知仅静音能确认的 Orca 内部回信。待处理、失败和来源不明的回复仍按原设置通知。"
+        ), 1, row, 1, 1)
+        row += 1
         self._completion_delay = self._spin(
             config.completion_delay_seconds, 0.0, 600.0, 0.5
         )
@@ -843,6 +852,7 @@ class SettingsWindow:
         bots, projects = self._collect_feishu_routes()
         return AppConfig(
             notifications=NotificationConfig(
+                smart_notifications=self._notification_mode.get_active_id() == "smart",
                 completion_delay_seconds=self._completion_delay.get_value(),
                 desktop=DesktopNotificationConfig(
                     enabled=self._desktop_enabled.get_active(),

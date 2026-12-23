@@ -8,8 +8,10 @@ are not installed.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime
 import os
 from pathlib import Path
 import subprocess
@@ -68,15 +70,15 @@ STATE_PRESENTATIONS: dict[MonitorState, StatePresentation] = {
 _ASSET_DIRECTORY = Path(__file__).resolve().with_name("assets")
 _DEFAULT_POLL_INTERVAL_SECONDS = 1.0
 _INDICATOR_LABEL_GUIDE = "Hermes +99"
-_MAX_COMBINED_PROVIDER_LABEL_LENGTH = 20
+# Display order is independent of the last session to report activity.
 _PROVIDER_LABELS = {
-    "claude": "Claude",
-    "codex": "Codex",
-    "cursor": "Cursor",
-    "hermes": "Hermes",
-    "devin": "Devin",
-    "antigravity": "Antigravity",
-    "deepseek": "DeepSeek Harness",
+    "codex": ("Codex", "GPT"),
+    "claude": ("Claude", "CC"),
+    "antigravity": ("Antigravity", "AGY"),
+    "devin": ("Devin", "DV"),
+    "cursor": ("Cursor", "CUR"),
+    "hermes": ("Hermes", "HM"),
+    "deepseek": ("DeepSeek Harness", "DS"),
 }
 _DEPENDENCY_INSTALL_COMMAND = (
     "sudo apt install python3-gi gir1.2-gtk-3.0 "
@@ -152,8 +154,7 @@ def format_active_provider_label(snapshot: Mapping[str, Any]) -> str:
     if not isinstance(sessions, list):
         return ""
 
-    labels: list[str] = []
-    seen: set[str] = set()
+    counts: Counter[str] = Counter()
     for session in sessions:
         if not isinstance(session, Mapping):
             continue
@@ -164,22 +165,41 @@ def format_active_provider_label(snapshot: Mapping[str, Any]) -> str:
         if session_state is not aggregate_state:
             continue
 
-        provider = str(session.get("provider") or "").strip().lower()
-        if not provider or provider in seen:
-            continue
-        seen.add(provider)
-        label = _PROVIDER_LABELS.get(provider, provider[:18])
-        labels.append(label)
+        provider = session.get("provider")
+        if isinstance(provider, str) and provider.strip():
+            counts[provider.strip().lower()] += 1
 
-    if not labels:
-        return ""
-    if len(labels) == 1:
-        return labels[0]
+    providers = [key for key in _PROVIDER_LABELS if key in counts]
+    providers.extend(sorted(counts.keys() - _PROVIDER_LABELS.keys()))
+    compact = len(providers) >= 3
+    labels = []
+    for key in providers:
+        name, short = _PROVIDER_LABELS.get(key, (key[:18], key[:18]))
+        labels.append(f"{short} {counts[key]}" if compact else name)
+    return (" · " if compact else " + ").join(labels)
 
-    combined = " + ".join(labels)
-    if len(labels) == 2 and len(combined) <= _MAX_COMBINED_PROVIDER_LABEL_LENGTH:
-        return combined
-    return f"{labels[0]} +{len(labels) - 1}"
+
+def format_session_rows(snapshot: Mapping[str, Any]) -> list[str]:
+    """The daemon sorts by urgency, then recency. Show only recent idle sessions."""
+    rows = []
+    today = datetime.now().date()
+    for session in snapshot.get("sessions", []):
+        state = coerce_monitor_state(session.get("state"))
+        if state == MonitorState.IDLE and len(rows) >= 8:
+            break
+        label = "待机" if state == MonitorState.IDLE else STATE_PRESENTATIONS[state].label
+        provider, _ = _PROVIDER_LABELS.get(session.get("provider"), ("AI", "AI"))
+        project = str(session.get("project") or "").replace("\\", "/").rstrip("/").split("/")[-1]
+        project = " ".join(project.split())
+        if len(project) > 26:
+            project = project[:12] + "…" + project[-12:]
+        try:
+            activity = datetime.fromisoformat(str(session.get("updated_at"))).astimezone()
+            clock = activity.strftime("%H:%M" if activity.date() == today else "%m-%d %H:%M")
+        except (ValueError, OSError, OverflowError):
+            clock = ""
+        rows.append(" · ".join(part for part in (label, provider, project, clock) if part))
+    return rows or ["尚无会话"]
 
 
 def _load_desktop_bindings() -> tuple[Any, Any, Any, Any]:
@@ -370,7 +390,21 @@ class IndicatorController:
 
         self._menu = Gtk.Menu()
         self._status_item = Gtk.MenuItem(label=f"状态：{initial.label}")
+        self._session_menu = Gtk.Menu()
+        self._status_item.set_submenu(self._session_menu)
         self._status_item.set_sensitive(False)
+        self._session_items: list[Any] = []
+        self._mode_items = []
+        for smart, title in ((False, "全部通知"), (True, "智能通知")):
+            item = Gtk.MenuItem(label=title)
+            item.connect("activate", self._on_notification_mode, smart)
+            self._session_menu.append(item)
+            self._mode_items.append((item, smart, title))
+        self._session_menu.append(Gtk.SeparatorMenuItem())
+        # Like quota details, informational rows keep normal GNOME contrast
+        # without an activation handler. Disabled menu items are dimmed.
+        self._session_menu.append(Gtk.MenuItem(label="会话 · 最近活动时间"))
+        self._session_menu.show_all()
         self._details_item = Gtk.MenuItem(label="正在连接本地服务…")
         self._details_item.set_sensitive(False)
         self._refresh_item = Gtk.MenuItem(label="立即刷新")
@@ -447,12 +481,53 @@ class IndicatorController:
             status_label += f" · {provider_label}"
         self._status_item.set_label(status_label)
         self._details_item.set_label(format_snapshot_details(snapshot))
+        if "smart_notifications" in snapshot:
+            self._update_session_menu(snapshot)
         self._record_display(state, snapshot, mode="live")
+
+    def _update_session_menu(self, snapshot: Mapping[str, Any]) -> None:
+        self._status_item.set_sensitive(True)
+        for item, smart, title in self._mode_items:
+            item.set_label(("✓  " if smart == snapshot["smart_notifications"] else "     ") + title)
+        rows = format_session_rows(snapshot)
+        while len(self._session_items) > len(rows):
+            self._session_menu.remove(self._session_items.pop())
+        while len(self._session_items) < len(rows):
+            item = self._Gtk.MenuItem()
+            self._session_menu.append(item)
+            self._session_items.append(item)
+            item.show()
+        for item, text in zip(self._session_items, rows):
+            if item.get_label() != text:
+                item.set_label(text)
+
+    def _on_notification_mode(self, item: Any, smart: bool) -> None:
+        from .config import load_config, save_config
+        from .transport import send_request
+
+        try:
+            current = load_config(apply_environment=False)
+            if current.notifications.smart_notifications != smart:
+                updated = replace(current, notifications=replace(current.notifications, smart_notifications=smart))
+                save_config(updated, expected=current)
+            result = send_request({"op": "reload_notification_mode"}, timeout=0.5)
+            if result["smart_notifications"] != smart:
+                raise RuntimeError("后台读取的通知模式与当前设置不一致")
+        except (OSError, ValueError, RuntimeError, KeyError) as error:
+            dialog = self._Gtk.MessageDialog(
+                modal=True, message_type=self._Gtk.MessageType.ERROR,
+                buttons=self._Gtk.ButtonsType.OK, text="未能确认通知模式，请检查设置和后台服务。",
+            )
+            dialog.format_secondary_text(str(error)[:180])
+            dialog.run()
+            dialog.destroy()
+        self.poll_once()
 
     def _apply_error(self, message: str, *, error: BaseException | None = None) -> None:
         self._set_icon(MonitorState.ERROR)
         self._indicator.set_label("服务异常", _INDICATOR_LABEL_GUIDE)
         self._status_item.set_label("状态：本地服务不可用")
+        self._status_item.set_sensitive(False)
         self._details_item.set_label(message)
         self._record_display(MonitorState.ERROR, {}, mode="unavailable", error=error)
 
@@ -514,6 +589,7 @@ class IndicatorController:
         self._set_icon(state)
         self._indicator.set_label("演示", _INDICATOR_LABEL_GUIDE)
         self._status_item.set_label(f"演示：{presentation.label}")
+        self._status_item.set_sensitive(False)
         self._details_item.set_label("状态演示")
         self._record_display(state, {}, mode="demo")
 

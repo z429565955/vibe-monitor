@@ -167,6 +167,7 @@ class NotificationConfig:
     desktop: DesktopNotificationConfig = field(default_factory=DesktopNotificationConfig)
     wecom: WeComConfig = field(default_factory=WeComConfig)
     feishu: FeishuConfig = field(default_factory=FeishuConfig)
+    smart_notifications: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -232,6 +233,7 @@ def load_config(
 
     config = AppConfig(
         notifications=NotificationConfig(
+            smart_notifications=_boolean(notifications.get("smart_notifications"), default=False),
             completion_delay_seconds=_number(
                 notifications.get("completion_delay_seconds"), default=5.0, minimum=0.0
             ),
@@ -352,6 +354,7 @@ def serialize_config(config: AppConfig) -> str:
     return f"""# Vibe Monitor settings. This file is managed by the graphical settings window.
 
 [notifications]
+smart_notifications = {_toml_boolean(notifications.smart_notifications)}
 completion_delay_seconds = {_toml_number(notifications.completion_delay_seconds)}
 
 [notifications.desktop]
@@ -459,6 +462,7 @@ def example_config() -> str:
 # retained for advanced/manual configuration.
 
 [notifications]
+smart_notifications = false
 completion_delay_seconds = 5
 
 [notifications.desktop]

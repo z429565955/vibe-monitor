@@ -279,6 +279,27 @@ other notifications. The status adapter discards question input, options and
 plan content; ordinary replies retain their app-specific operator allowlists.
 With automatic group management enabled, the default bot invites configured provider app IDs to bound chats. It must already belong to manually bound chats and have permission to invite. Failed or pending invitations are retried by the background worker.
 
+### Smart notifications (0.45.0)
+
+`notifications.smart_notifications` defaults to `false`. The status submenu
+saves the preference with the existing configuration lock and asks the daemon
+to reload only that flag. The menu reflects the active daemon setting.
+
+In smart mode, native reply-bearing Stop events share one decision across
+delivery workers and retries. State updates, hook timing, pending actions and
+failures keep their original paths. The daemon opens the local Orca
+`agent-hooks/last-status.db` and `orchestration.db` read-only. It matches the
+provider, session, completed host turn, end time and available turn ID.
+Only the known terminal mail wake-up with a matching return message or a
+verified worker dispatch with a successful worker_done can be silenced.
+Coordinator Run wake-ups, unmatched turns, missing or incompatible records
+and inaccessible databases keep normal delivery. No agent mailbox is consumed.
+
+The filter checks machine-generated prompt headers and message metadata.
+It does not consult mail bodies, alter skills, call models or infer progress
+from elapsed time. The local diagnostic action `orca_internal_reply` records
+a suppression without prompt, message, project or terminal details.
+
 ### Completion push preferences (0.32.0)
 
 `notifications.feishu.completion_notifications` defaults to `true`. Each existing

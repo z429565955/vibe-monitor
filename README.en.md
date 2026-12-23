@@ -6,7 +6,7 @@
 
 Vibe Monitor is for Ubuntu users who work with several AI coding tools, projects, or subscription accounts. It brings scattered terminal and editor activity into one place so you can see **which agents are working, which need your attention, which turns have finished, and how much account quota remains**.
 
-Current application version: **0.44.0**. The native interface is primarily in Chinese. Both README files describe the same features.
+Current application version: **0.46.0**. The native interface is primarily in Chinese. Both README files describe the same features.
 
 **Current main uses a source-available license: personal and internal business use are free; resale or inclusion in paid products requires a paid commercial license.** Published version 0.38.0 and earlier versions retain their original MIT rights. See [usage and commercial licensing](COMMERCIAL_LICENSE.md#english).
 
@@ -23,6 +23,8 @@ Vibe Monitor sits on the right of the top bar. Its icon color represents the cur
 ![Illustration of Codex and Antigravity working together in the Ubuntu top bar](docs/images/ubuntu-topbar-multi.png)
 
 When Codex and Antigravity are both working, one shared green status icon appears alongside `Codex + Antigravity`.
+
+The panel counts sessions in the highest-priority state only. One or two tools use full names. Three or more show abbreviations and session counts, such as `GPT 5 · CC 1 · AGY 2`. The fixed display order is Codex (GPT), Claude (CC), Antigravity (AGY), Devin (DV), Cursor (CUR), Hermes (HM), and DeepSeek Harness (DS). Only the icon remains when all sessions are idle.
 
 These two top-bar images are **AI-generated illustrations** with a fictional clock and sample task states. They contain no real desktop or private account data. Actual appearance varies with GNOME themes and display scaling.
 
@@ -74,7 +76,7 @@ The product targets **Ubuntu GNOME desktops**. The current release has been veri
 2. In the download directory, run:
 
    ```bash
-   sudo apt install ./vibe-monitor_0.44.0_all.deb
+   sudo apt install ./vibe-monitor_0.46.0_all.deb
    ```
 
 3. Open **Vibe Monitor** from the application menu, then open the top-bar icon → **Settings / 设置…**.
@@ -135,6 +137,10 @@ Other accounts update through their own `statusLine` exports. Entries older than
 Quota monitoring does not rotate accounts, send inference requests to probe balances, or bypass provider limits.
 
 ## Notifications and privacy
+
+Expand **Status** in the panel menu for session state, project basename and last activity. Switch between **All notifications** (default) and **Smart notifications** there without restarting the daemon, or use **Settings → General → Notification mode**.
+
+Smart mode silences only verified internal Orca replies on this machine. Direct replies, coordinator reports, requests for action, failures and uncertain cases still follow the usual channel settings. It requires no additional agent prompts or model calls.
 
 Desktop notifications work locally. WeCom and Feishu / Lark are optional and require your own bot configuration in settings.
 

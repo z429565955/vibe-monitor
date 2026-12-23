@@ -1,6 +1,8 @@
 [notifications]
 # Recommended: use the panel menu's graphical Settings window. This file is
 # retained for advanced/manual configuration.
+# Only suppress confirmed Orca agent-to-agent replies. Keep all notices by default.
+smart_notifications = false
 # Avoid a completion alert when an agent immediately begins another turn.
 completion_delay_seconds = 5
 

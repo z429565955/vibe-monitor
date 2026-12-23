@@ -4,6 +4,24 @@
 
 Application version dates come from the archived Debian changelog. GitHub import commits were created on 2026-12-09 and are not the original development history.
 
+## 0.46.0 — 2026-12-23
+
+- 顶栏按固定顺序显示当前状态下的 AI 工具。一至两种显示完整名称，三种起显示简称和各自的会话数。
+- Keep the panel order stable. Show full names for one or two tools in the displayed state and per-tool session counts with short names for three or more.
+
+## 0.45.1 — 2026-12-23
+
+- 状态二级菜单中的会话标题和明细采用与额度详情相同的正常文字对比度，仍然只读。
+- Show the session heading and read-only rows at normal theme contrast in the status submenu.
+
+## 0.45.0 — 2026-12-23
+
+- 顶栏状态行新增二级菜单，可查看会话最近活动并直接切换通知模式。
+- 默认保留全部通知。智能通知仅静音已核实的 Orca 内部回信，待处理和失败仍会提醒。
+
+- Expand the status row to view recent session activity and switch notification modes.
+- All notifications remain the default. Smart mode silences verified internal Orca replies and keeps action and failure alerts.
+
 ## 0.44.0 — 2026-12-22
 
 - Gemini 顶栏菜单只列一次账户和档位。5 小时和每周各有一条对齐的进度条，分别显示预计、已用和剩余。点击账户即可展开全部详情。
